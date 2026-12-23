@@ -51,21 +51,22 @@
 
 ---
 
-## ⏳ स्टेप 3: बिना Audio Focus वाला लगातार माइक + VAD
-- [ ] **3.1 वीडियो न रुकने वाली ऑडियो पाइपलाइन**
-  - [ ] `AudioManager.requestAudioFocus()` बिल्कुल कॉल **न** करना
-  - [ ] सीधे `AudioRecord` (16kHz, Mono, 16-bit PCM, `VOICE_RECOGNITION` + फ़ॉलबैक `MIC`)
-  - [ ] Android का इनबिल्ट `SpeechRecognizer` इस्तेमाल **न** करना
-- [ ] **3.2 लगातार सुनना, VAD और स्मार्ट ऑटो-ऑफ़**
-  - [ ] Silero VAD (`silero_vad.int8.onnx`) + एनर्जी फ़ॉलबैक (खाली सन्नाटा API को नहीं भेजा जाएगा)
-  - [ ] Pause ड्यूरेशन कंट्रोल (1.2–1.5s पॉज़ पर ट्रांसक्राइब)
-  - [ ] 25–30s लगातार बोलने पर सुरक्षित ऑटो-चंक
-  - [ ] **Idle Auto-OFF टाइमर:** `5 min` / `10 min` / `20 min` / `Never` (बोलने पर टाइमर रीसेट, सन्नाटे के बाद वाइब्रेशन + ऑटो-ऑफ़)
-- [ ] **3.3 रियल फ़ोन हैंडलिंग**
-  - [ ] इनकमिंग/आउटगोइंग कॉल पर तुरंत Pause, कॉल के बाद तैयार
-  - [ ] ईयरफ़ोन/ब्लूटूथ डिस्कनेक्ट पर क्रैश-प्रूफ़ स्विच
-  - [ ] नॉइज़ गेट स्लाइडर + स्पीकर इको टिप
-  - [ ] कीबोर्ड बंद होने पर सुरक्षित ऑटो-स्टॉप ऑप्शन + हल्का WakeLock कंट्रोल
+## ✅ स्टेप 3: बिना Audio Focus वाला लगातार माइक + VAD
+- [x] **3.1 वीडियो न रुकने वाली ऑडियो पाइपलाइन (`NoFocusAudioRecorder.kt`)**
+  - [x] `AudioManager.requestAudioFocus()` बिल्कुल कॉल **न** करना
+  - [x] सीधे `AudioRecord` (16kHz, Mono, 16-bit PCM, `VOICE_RECOGNITION` + फ़ॉलबैक `MIC`)
+  - [x] Android का इनबिल्ट `SpeechRecognizer` इस्तेमाल **न** करना
+- [x] **3.2 लगातार सुनना, VAD और स्मार्ट ऑटो-ऑफ़ (`VadEngine.kt`, `ContinuousVoiceController.kt`, `WavEncoder.kt`)**
+  - [x] Pluggable `SpeechActivityDetector` + `AdaptiveEnergyVad` (noise-floor tracking; Step 4 में Silero VAD प्लग-इन सपोर्ट तैयार)
+  - [x] 320ms प्री-रोल रिंग बफ़र (पहला अक्षर कभी न कटे!)
+  - [x] Pause ड्यूरेशन कंट्रोल (`Fast` 900ms / `Normal` 1350ms / `Slow` 1800ms)
+  - [x] 28s लगातार बोलने पर सुरक्षित ऑटो-चंक
+  - [x] **Idle Auto-OFF टाइमर:** `5m` / `10m` / `20m` / `Never` (बोलने पर टाइमर रीसेट, सन्नाटे के बाद डबल-वाइब्रेशन + ऑटो-ऑफ़)
+- [x] **3.3 रियल फ़ोन हैंडलिंग**
+  - [x] इनकमिंग/आउटगोइंग कॉल पर तुरंत Pause (बिना `READ_PHONE_STATE` परमिशन — `AudioManager.mode` से!), कॉल के बाद ऑटो-रेज़्यूम
+  - [x] ईयरफ़ोन/ब्लूटूथ डिस्कनेक्ट पर क्रैश-प्रूफ़ स्विच (`AudioDeviceCallback`)
+  - [x] Noise Gate चिप्स (`Low`/`Med`/`High`) + स्पीकर इको टिप (`MainActivity`)
+  - [x] कीबोर्ड बंद होने पर सुरक्षित ऑटो-स्टॉप टॉगल + 35-मिनट बाउंडेड `PARTIAL_WAKE_LOCK`
 
 ---
 

@@ -29,6 +29,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.aivoicekeyboard.app.R
+import com.aivoicekeyboard.app.audio.ContinuousVoiceController
 import com.aivoicekeyboard.app.databinding.KeyboardViewBinding
 import com.aivoicekeyboard.app.settings.MicUiState
 import com.aivoicekeyboard.app.settings.SttEngine
@@ -77,12 +78,44 @@ class AiVoiceImeService : InputMethodService() {
         }
     }
 
-    /** Optional hook populated by Step 3's audio + VAD controller. */
+    /** Optional hook populated by the audio + VAD controller. */
     var voiceHook: VoiceSessionHook? = null
+    private lateinit var voiceController: ContinuousVoiceController
 
     override fun onCreate() {
         super.onCreate()
         uiPrefs = UiPrefs(this)
+        voiceController = ContinuousVoiceController(
+            context = this,
+            uiPrefs = uiPrefs,
+            callbacks = object : ContinuousVoiceController.Callbacks {
+                override fun onMicStateChanged(state: MicUiState, message: String?) {
+                    updateMicUi(state, message)
+                }
+
+                override fun onAudioLevel(normalized: Float) {
+                    updateAudioLevel(normalized)
+                }
+
+                override fun onUtteranceReady(
+                    pcm: ShortArray,
+                    engine: SttEngine,
+                    language: VoiceLanguage
+                ) {
+                    // Step 4 connects Offline (sherpa-onnx), Groq Whisper, and Sarvam saaras:v4 here.
+                    val seconds = pcm.size / 16000f
+                    updateMicUi(
+                        MicUiState.LISTENING,
+                        String.format(java.util.Locale.US, "%.1fs (%s)", seconds, engine.label)
+                    )
+                }
+
+                override fun onIdleAutoOff() {
+                    performDoubleTick()
+                }
+            }
+        )
+        voiceHook = voiceController
     }
 
     override fun onCreateInputView(): View {
@@ -106,9 +139,20 @@ class AiVoiceImeService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         currentImeAction = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+        voiceController.refreshSettings()
         refreshChipStyles()
         updateEnterKeyIcon()
         updateMicUi(micUiState)
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        super.onFinishInputView(finishingInput)
+        stopBackspaceRepeat()
+        if (uiPrefs.autoStopOnKeyboardClose &&
+            (micUiState == MicUiState.LISTENING || micUiState == MicUiState.PROCESSING)
+        ) {
+            voiceHook?.onStopListening()
+        }
     }
 
     override fun onFinishInput() {

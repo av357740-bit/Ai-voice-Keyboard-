@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 
 /**
- * Lightweight store for non-secret UI preferences (engine, language, etc.).
+ * Lightweight store for non-secret UI & audio preferences.
  * API keys will be stored separately in AndroidKeyStore AES-GCM storage (Step 4/5).
  */
 class UiPrefs(context: Context) {
@@ -24,9 +24,39 @@ class UiPrefs(context: Context) {
             prefs.edit().putString(KEY_LANGUAGE, value.id).apply()
         }
 
+    var idleTimeout: IdleTimeoutOption
+        get() = IdleTimeoutOption.fromId(prefs.getString(KEY_IDLE_TIMEOUT, IdleTimeoutOption.TEN_MIN.id))
+        set(value) {
+            prefs.edit().putString(KEY_IDLE_TIMEOUT, value.id).apply()
+        }
+
+    var noiseGate: NoiseGateLevel
+        get() = NoiseGateLevel.fromId(prefs.getString(KEY_NOISE_GATE, NoiseGateLevel.MEDIUM.id))
+        set(value) {
+            prefs.edit().putString(KEY_NOISE_GATE, value.id).apply()
+        }
+
+    var pauseDuration: PauseDurationOption
+        get() = PauseDurationOption.fromId(
+            prefs.getString(KEY_PAUSE_DURATION, PauseDurationOption.BALANCED.id)
+        )
+        set(value) {
+            prefs.edit().putString(KEY_PAUSE_DURATION, value.id).apply()
+        }
+
+    var autoStopOnKeyboardClose: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_STOP_ON_CLOSE, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_AUTO_STOP_ON_CLOSE, value).apply()
+        }
+
     companion object {
         private const val PREFS_NAME = "ai_voice_keyboard_ui_prefs"
         private const val KEY_ENGINE = "selected_engine"
         private const val KEY_LANGUAGE = "selected_language"
+        private const val KEY_IDLE_TIMEOUT = "idle_timeout"
+        private const val KEY_NOISE_GATE = "noise_gate"
+        private const val KEY_PAUSE_DURATION = "pause_duration"
+        private const val KEY_AUTO_STOP_ON_CLOSE = "auto_stop_on_close"
     }
 }

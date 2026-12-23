@@ -45,6 +45,22 @@
     <string name="engine_label">इंजन (कीबोर्ड से भी 1-टैप में बदलें):</string>
     <string name="language_label">भाषा / मोड:</string>
     <string name="next_steps_note">Offline मॉडल डाउनलोड और Groq / Sarvam AI की 1–2 क्लिक API Key सेटिंग अगले स्टेप (Step 4) में यहाँ जुड़ेंगी।</string>
+    <string name="voice_controls_title">माइक और ऑटो-ऑफ़ कंट्रोल</string>
+    <string name="idle_timeout_label">सन्नाटे के बाद ऑटो-ऑफ़ टाइमर:</string>
+    <string name="noise_gate_label">Noise Gate (शोर / स्पीकर आवाज़ रोकें):</string>
+    <string name="pause_speed_label">रुकने के कितनी देर बाद लिखे:</string>
+    <string name="switch_auto_stop_close">कीबोर्ड बंद होने पर माइक बंद करें</string>
+    <string name="speaker_echo_tip">टिप: अगर वीडियो फ़ोन के स्पीकर पर चल रहा है, तो ईयरफ़ोन में सबसे साफ़ काम करेगा (वरना Noise Gate को High रखें)।</string>
+    <string name="timeout_5m">5m</string>
+    <string name="timeout_10m">10m</string>
+    <string name="timeout_20m">20m</string>
+    <string name="timeout_never">Never</string>
+    <string name="gate_low">Low</string>
+    <string name="gate_med">Med</string>
+    <string name="gate_high">High</string>
+    <string name="pause_fast">Fast</string>
+    <string name="pause_normal">Normal</string>
+    <string name="pause_slow">Slow</string>
     <string name="test_input_hint">यहाँ टैप करके अपना कीबोर्ड टेस्ट करें…</string>
     <string name="privacy_note">निजता सुरक्षित: यह ऐप केवल ज़रूरी अनुमतियाँ लेता है। कोई बैकग्राउंड जासूसी या अनावश्यक डेटा संग्रह नहीं।</string>
 </resources>
