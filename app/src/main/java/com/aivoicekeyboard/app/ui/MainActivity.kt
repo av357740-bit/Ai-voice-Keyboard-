@@ -1,6 +1,7 @@
 package com.aivoicekeyboard.app.ui
 
 import android.Manifest
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -10,8 +11,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -24,8 +28,8 @@ import com.aivoicekeyboard.app.databinding.ActivityMainBinding
 import com.aivoicekeyboard.app.engine.DownloadState
 import com.aivoicekeyboard.app.engine.OfflineModelSpec
 import com.aivoicekeyboard.app.engine.SttDispatcher
+import com.aivoicekeyboard.app.overlay.FloatingVoiceService
 import com.aivoicekeyboard.app.overlay.FloatingWaveOrbView
-import com.aivoicekeyboard.app.overlay.VoiceOverlayAccessibilityService
 import com.aivoicekeyboard.app.settings.GroqQuotaTracker
 import com.aivoicekeyboard.app.settings.IdleTimeoutOption
 import com.aivoicekeyboard.app.settings.KeystoreSecurePrefs
@@ -33,7 +37,9 @@ import com.aivoicekeyboard.app.settings.NoiseGateLevel
 import com.aivoicekeyboard.app.settings.PauseDurationOption
 import com.aivoicekeyboard.app.settings.SttEngine
 import com.aivoicekeyboard.app.settings.UiPrefs
+import com.aivoicekeyboard.app.settings.VoiceHistoryStore
 import com.aivoicekeyboard.app.settings.VoiceLanguage
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -42,13 +48,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /**
- * Wispr Flow-style setup & settings screen (NO keyboard replacement!).
- * - Keeps the user's default keyboard (Gboard / Samsung) completely intact
- * - Sets up Mic + Accessibility floating voice bubble (auto-show/hide with keyboard)
- * - Real live in-app Mic & AI test with [FloatingWaveOrbView]
+ * Play Protect-friendly dark-glass setup & settings screen (v0.3.0):
+ * - NO AccessibilityService, NO keyboard replacement (Gboard/Samsung stays untouched!)
+ * - Floating voice pill with glowing 9-bar live waveform + auto-clipboard copy
+ * - Persistent Voice History with 1-tap Copy & Delete
+ * - Real in-app Live Mic & AI Test
  * - Offline (sherpa-onnx) + Groq + Sarvam (saaras:v4) + ANY OpenAI-compatible Custom AI
  */
 class MainActivity : AppCompatActivity() {
@@ -56,17 +65,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var uiPrefs: UiPrefs
     private lateinit var securePrefs: KeystoreSecurePrefs
+    private lateinit var historyStore: VoiceHistoryStore
     private lateinit var sttDispatcher: SttDispatcher
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var downloadJob: Job? = null
 
-    // Live in-app mic test state
     private var testRecorder: NoFocusAudioRecorder? = null
     private val testSamplesLock = Any()
     private var testSamples = ShortArray(TEST_MAX_SAMPLES)
     private var testSampleCount = 0
     private var isLiveTesting = false
+    private var lastLiveTranscript = ""
 
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -77,7 +87,7 @@ class MainActivity : AppCompatActivity() {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
-        refreshSetupStatus()
+        startFloatingPillIfAllowed()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,10 +97,12 @@ class MainActivity : AppCompatActivity() {
 
         uiPrefs = UiPrefs(this)
         securePrefs = KeystoreSecurePrefs(this)
+        historyStore = VoiceHistoryStore(this)
         sttDispatcher = SttDispatcher(this, securePrefs)
 
         bindOnboardingControls()
         bindLiveMicTest()
+        bindHistoryCard()
         bindEngineAndLanguageControls()
         bindOfflineModelCard()
         bindGroqCard()
@@ -106,7 +118,6 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshAllUi()
-        VoiceOverlayAccessibilityService.notifySettingsChanged()
     }
 
     override fun onPause() {
@@ -128,48 +139,68 @@ class MainActivity : AppCompatActivity() {
         binding.btnGrantMic.setOnClickListener {
             if (!hasMicPermission()) {
                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            }
+        }
+
+        binding.btnGrantOverlay.setOnClickListener {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            try {
+                startActivity(intent)
+            } catch (_: Throwable) {
+                Toast.makeText(this, R.string.overlay_permission_needed, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        binding.btnTogglePill.setOnClickListener {
+            if (FloatingVoiceService.isRunning) {
+                uiPrefs.overlayEnabled = false
+                FloatingVoiceService.stop(this)
+                refreshSetupStatus()
+                return@setOnClickListener
+            }
+
+            if (!hasMicPermission()) {
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                Toast.makeText(this, R.string.mic_permission_needed, Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            if (!Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, R.string.overlay_permission_needed, Toast.LENGTH_SHORT).show()
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+                return@setOnClickListener
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(
                     this,
                     Manifest.permission.POST_NOTIFICATIONS
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                startFloatingPillIfAllowed()
             }
         }
+    }
 
-        binding.btnEnableOverlay.setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            } catch (_: Throwable) {
-                Toast.makeText(this, "Accessibility Settings नहीं खुल सकी", Toast.LENGTH_SHORT).show()
-            }
+    private fun startFloatingPillIfAllowed() {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, R.string.overlay_permission_needed, Toast.LENGTH_SHORT).show()
+            refreshSetupStatus()
+            return
         }
-
-        binding.btnOpenAppInfo.setOnClickListener {
-            try {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:$packageName")
-                    )
-                )
-            } catch (_: Throwable) {
-                Toast.makeText(this, "App Info नहीं खुल सकी", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        binding.switchOverlayEnabled.setOnCheckedChangeListener { _, isChecked ->
-            uiPrefs.overlayEnabled = isChecked
-            VoiceOverlayAccessibilityService.notifySettingsChanged()
-        }
-        binding.switchOnlyWithKeyboard.setOnCheckedChangeListener { _, isChecked ->
-            uiPrefs.showOnlyWithKeyboard = isChecked
-            VoiceOverlayAccessibilityService.notifySettingsChanged()
-        }
-        binding.switchAutoStopHide.setOnCheckedChangeListener { _, isChecked ->
-            uiPrefs.autoStopWhenBubbleHides = isChecked
-        }
+        uiPrefs.overlayEnabled = true
+        FloatingVoiceService.start(this)
+        refreshSetupStatus()
     }
 
     private fun bindLiveMicTest() {
@@ -180,6 +211,27 @@ class MainActivity : AppCompatActivity() {
                 stopAndTranscribeLiveTest()
             }
         }
+        binding.btnCopyLiveResult.setOnClickListener {
+            if (lastLiveTranscript.isNotBlank()) {
+                copyText(lastLiveTranscript)
+            }
+        }
+    }
+
+    private fun bindHistoryCard() {
+        binding.btnClearHistory.setOnClickListener {
+            val items = historyStore.list()
+            if (items.isEmpty()) return@setOnClickListener
+            MaterialAlertDialogBuilder(this)
+                .setTitle("History साफ़ करें?")
+                .setMessage("क्या आप सभी सेव हुई आवाज़ें हटाना चाहते हैं?")
+                .setNegativeButton(R.string.exit_no, null)
+                .setPositiveButton("हाँ, हटाएँ") { _, _ ->
+                    historyStore.clearAll()
+                    refreshHistoryList()
+                }
+                .show()
+        }
     }
 
     private fun startLiveTest() {
@@ -189,9 +241,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        synchronized(testSamplesLock) {
-            testSampleCount = 0
-        }
+        synchronized(testSamplesLock) { testSampleCount = 0 }
+        lastLiveTranscript = ""
+        binding.btnCopyLiveResult.visibility = View.GONE
 
         val recorder = NoFocusAudioRecorder(
             context = this,
@@ -235,10 +287,7 @@ class MainActivity : AppCompatActivity() {
         testRecorder?.stop()
         testRecorder = null
 
-        val pcm = synchronized(testSamplesLock) {
-            testSamples.copyOf(testSampleCount)
-        }
-
+        val pcm = synchronized(testSamplesLock) { testSamples.copyOf(testSampleCount) }
         if (pcm.size < 4000) {
             binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.IDLE)
             binding.btnLiveTest.text = getString(R.string.btn_live_test_start)
@@ -264,12 +313,19 @@ class MainActivity : AppCompatActivity() {
             binding.btnLiveTest.isEnabled = true
             if (result.text != null) {
                 binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.IDLE)
+                val cleanText = result.text.trim()
+                if (cleanText.isNotEmpty()) {
+                    lastLiveTranscript = cleanText
+                    binding.btnCopyLiveResult.visibility = View.VISIBLE
+                    historyStore.add(cleanText, result.usedEngine.label)
+                    refreshHistoryList()
+                }
                 val prefix = if (result.fellBackFrom != null) {
                     "⚠️ ${result.fellBackFrom.label} फेल (${result.errorMessage}) → Offline नतीजा:\n"
                 } else {
                     "✅ ${result.usedEngine.label} काम कर रहा है:\n"
                 }
-                binding.tvLiveTestResult.text = "$prefix\"${result.text.ifBlank { "(कोई शब्द नहीं मिला)" }}\""
+                binding.tvLiveTestResult.text = "$prefix\"${cleanText.ifBlank { "(कोई शब्द नहीं मिला)" }}\""
             } else {
                 binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.ERROR)
                 binding.tvLiveTestResult.text = "❌ ${result.usedEngine.label} फेल: ${result.errorMessage ?: "Unknown error"}"
@@ -534,6 +590,12 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun copyText(text: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        cm.setPrimaryClip(ClipData.newPlainText("AI Voice", text))
+        Toast.makeText(this, R.string.toast_copied_paste, Toast.LENGTH_SHORT).show()
+    }
+
     private fun openUrl(url: String) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -590,6 +652,72 @@ class MainActivity : AppCompatActivity() {
         refreshChipStyles()
         refreshOfflineStatus()
         refreshApiStatuses()
+        refreshHistoryList()
+    }
+
+    private fun refreshHistoryList() {
+        val container = binding.layoutHistoryList
+        container.removeAllViews()
+        val items = historyStore.list().take(10)
+        binding.tvHistoryEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        binding.btnClearHistory.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+
+        val timeFmt = SimpleDateFormat("HH:mm", Locale.US)
+        for (item in items) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.bg_chip)
+                val padH = dp(12)
+                val padV = dp(8)
+                setPadding(padH, padV, padH, padV)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(6) }
+            }
+
+            val textCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+
+            textCol.addView(TextView(this).apply {
+                text = item.text
+                maxLines = 2
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            })
+
+            val timeLabel = if (item.timestampMs > 0L) timeFmt.format(Date(item.timestampMs)) else ""
+            textCol.addView(TextView(this).apply {
+                text = "${item.engineLabel}  •  $timeLabel"
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            })
+
+            val copyBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = getString(R.string.btn_copy_item)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setPadding(dp(10), 0, dp(10), 0)
+                minWidth = 0
+                minimumWidth = 0
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(34)
+                ).apply { marginStart = dp(8) }
+                setOnClickListener { copyText(item.text) }
+            }
+
+            row.addView(textCol)
+            row.addView(copyBtn)
+            row.setOnLongClickListener {
+                historyStore.delete(item.id)
+                refreshHistoryList()
+                true
+            }
+            container.addView(row)
+        }
     }
 
     private fun refreshOfflineStatus() {
@@ -671,9 +799,6 @@ class MainActivity : AppCompatActivity() {
         applyChip(binding.chipPauseNormal, pause == PauseDurationOption.BALANCED)
         applyChip(binding.chipPauseSlow, pause == PauseDurationOption.PATIENT)
 
-        binding.switchOverlayEnabled.isChecked = uiPrefs.overlayEnabled
-        binding.switchOnlyWithKeyboard.isChecked = uiPrefs.showOnlyWithKeyboard
-        binding.switchAutoStopHide.isChecked = uiPrefs.autoStopWhenBubbleHides
         binding.switchAutoFallback.isChecked = securePrefs.autoFallbackToOffline
         binding.switchSmartMerge.isChecked = uiPrefs.smartPhraseMerge
     }
@@ -696,9 +821,13 @@ class MainActivity : AppCompatActivity() {
         )
         binding.btnGrantMic.isEnabled = !micOk
 
-        val overlayRunning = isAccessibilityEnabled() || VoiceOverlayAccessibilityService.isRunning()
-        binding.btnEnableOverlay.text = getString(
-            if (overlayRunning) R.string.btn_overlay_enabled else R.string.btn_enable_overlay
+        val overlayOk = Settings.canDrawOverlays(this)
+        binding.btnGrantOverlay.text = getString(
+            if (overlayOk) R.string.btn_overlay_granted else R.string.btn_grant_overlay
+        )
+
+        binding.btnTogglePill.text = getString(
+            if (FloatingVoiceService.isRunning) R.string.btn_stop_floating_pill else R.string.btn_start_pill
         )
     }
 
@@ -708,15 +837,14 @@ class MainActivity : AppCompatActivity() {
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
 
-    private fun isAccessibilityEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-        return enabled.contains(packageName)
-    }
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics
+        ).toInt()
 
     companion object {
-        private const val TEST_MAX_SAMPLES = 16_000 * 20 // up to 20s live test clip
+        private const val TEST_MAX_SAMPLES = 16_000 * 20
     }
 }

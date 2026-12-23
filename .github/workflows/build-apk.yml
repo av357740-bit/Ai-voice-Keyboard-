@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Signed Release APK
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    name: Build APK (arm64-v8a)
+    name: Build Release APK (arm64-v8a)
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -41,49 +41,52 @@ jobs:
         with:
           gradle-version: 8.10.2
 
-      - name: Decode optional Release Keystore
-        id: keystore
+      - name: Configure Release Signing (Secret or unique CI release key)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          KS_PATH="${RUNNER_TEMP}/release.jks"
           if [ -n "${KEYSTORE_BASE64}" ] && [ -n "${KEYSTORE_PASSWORD}" ] && [ -n "${KEY_ALIAS}" ] && [ -n "${KEY_PASSWORD}" ]; then
-            echo "${KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/release.jks"
-            echo "KEYSTORE_PATH=${RUNNER_TEMP}/release.jks" >> "$GITHUB_ENV"
+            echo "${KEYSTORE_BASE64}" | base64 -d > "${KS_PATH}"
+            echo "KEYSTORE_PATH=${KS_PATH}" >> "$GITHUB_ENV"
             echo "KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
             echo "KEY_ALIAS=${KEY_ALIAS}" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=${KEY_PASSWORD}" >> "$GITHUB_ENV"
-            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
-            echo "Release signing configured."
+            echo "Using persistent GitHub Secret release keystore."
           else
-            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
-            echo "No release keystore secrets found; building installable Debug APK."
+            RAND_PASS="$(openssl rand -hex 24)"
+            keytool -genkeypair -v \
+              -keystore "${KS_PATH}" \
+              -alias aivoicebubble \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "${RAND_PASS}" \
+              -keypass "${RAND_PASS}" \
+              -dname "CN=Pravej Ahmad, OU=AI Voice Bubble, O=AI Voice Bubble, L=India, C=IN"
+            echo "KEYSTORE_PATH=${KS_PATH}" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=${RAND_PASS}" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=aivoicebubble" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${RAND_PASS}" >> "$GITHUB_ENV"
+            echo "Generated unique Release keystore (debuggable=false, v2/v3 signed)."
           fi
 
       - name: Run Unit Tests
         run: gradle --no-daemon testDebugUnitTest
 
-      - name: Build Debug APK
-        run: gradle --no-daemon assembleDebug
-
-      - name: Build Signed Release APK (when secrets configured)
-        if: steps.keystore.outputs.has_keystore == 'true'
+      - name: Build Signed Release APK (R8 minified, debuggable=false)
         run: gradle --no-daemon assembleRelease
 
-      - name: Show APK details
+      - name: Prepare Release Artifact
         run: |
           mkdir -p dist-apk
-          cp app/build/outputs/apk/debug/app-debug.apk dist-apk/AI-Voice-Bubble-v0.2.0-debug.apk
-          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            cp app/build/outputs/apk/release/app-release.apk dist-apk/AI-Voice-Bubble-v0.2.0-release.apk
-          fi
+          cp app/build/outputs/apk/release/app-release.apk dist-apk/AI-Voice-Bubble-v0.3.0-release.apk
           ls -lh dist-apk/
 
-      - name: Upload APK Artifact
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Voice-Bubble-APK
+          name: AI-Voice-Bubble-v0.3.0-Release-APK
           path: dist-apk/*.apk
           retention-days: 30

@@ -1,12 +1,13 @@
 package com.aivoicekeyboard.app.overlay
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.Service
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -15,20 +16,19 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.os.Build
-import android.os.Bundle
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityWindowInfo
+import android.view.animation.DecelerateInterpolator
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -42,6 +42,7 @@ import com.aivoicekeyboard.app.settings.KeystoreSecurePrefs
 import com.aivoicekeyboard.app.settings.MicUiState
 import com.aivoicekeyboard.app.settings.SttEngine
 import com.aivoicekeyboard.app.settings.UiPrefs
+import com.aivoicekeyboard.app.settings.VoiceHistoryStore
 import com.aivoicekeyboard.app.settings.VoiceLanguage
 import com.aivoicekeyboard.app.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
@@ -54,16 +55,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
 
 /**
- * Wispr Flow-style floating voice dictation assistant.
+ * Play Protect-friendly Floating Voice Pill (NO AccessibilityService, NO keyboard replacement!).
  *
- * Keeps the user's DEFAULT keyboard (Gboard, Samsung Keyboard, etc.) completely intact!
- * - Auto-shows the floating voice bubble whenever the keyboard opens on a non-password text field
- * - Auto-hides when the keyboard closes (unless listening or "always show" is enabled)
- * - Drives [FloatingWaveOrbView] with REAL live AudioRecord amplitude (calm when silent!)
+ * - Keeps the user's default keyboard (Gboard / Samsung) 100% untouched
+ * - Single tap expands dark-glass pill with REAL live 9-bar glowing waveform
  * - Never requests AudioFocus, so background video/music keeps playing
- * - Inserts text directly via ACTION_SET_TEXT / ACTION_PASTE (with Clipboard fallback)
+ * - Auto-copies every transcript to Clipboard + saves to VoiceHistoryStore for 1-tap Paste
+ * - Smooth edge-snap dragging with saved screen position
  */
-class VoiceOverlayAccessibilityService : AccessibilityService() {
+class FloatingVoiceService : Service() {
 
     private var windowManager: WindowManager? = null
     private var binding: OverlayVoiceBubbleBinding? = null
@@ -71,6 +71,7 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
 
     private lateinit var uiPrefs: UiPrefs
     private lateinit var securePrefs: KeystoreSecurePrefs
+    private lateinit var historyStore: VoiceHistoryStore
     private lateinit var sttDispatcher: SttDispatcher
     private lateinit var voiceController: ContinuousVoiceController
     private var sileroVad: SileroVadDetector? = null
@@ -82,14 +83,16 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
 
     private var isListening = false
     private var isExpanded = false
-    private var isBubbleAttached = false
-    private var lastCheckMs = 0L
+    private var lastCopiedText: String = ""
 
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-        instance = this
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        isRunning = true
         uiPrefs = UiPrefs(this)
         securePrefs = KeystoreSecurePrefs(this)
+        historyStore = VoiceHistoryStore(this)
         sttDispatcher = SttDispatcher(this, securePrefs)
         windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
 
@@ -116,35 +119,42 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
                 override fun onIdleAutoOff() {
                     isListening = false
                     performDoubleTick()
-                    stopForegroundSafely()
                     updateOverlayUi(MicUiState.IDLE, "Auto-Off")
                     mainHandler.postDelayed({
-                        if (!isListening) {
-                            setExpanded(false)
-                            refreshVisibility()
-                        }
-                    }, 1200L)
+                        if (!isListening) setExpanded(false)
+                    }, 1100L)
                 }
             }
         )
 
         attachSileroIfReady()
-        refreshVisibility()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val now = System.currentTimeMillis()
-        if (now - lastCheckMs < VISIBILITY_THROTTLE_MS) return
-        lastCheckMs = now
-        refreshVisibility()
-    }
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            uiPrefs.overlayEnabled = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
-    override fun onInterrupt() {
-        stopListening()
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, R.string.overlay_permission_needed, Toast.LENGTH_SHORT).show()
+            uiPrefs.overlayEnabled = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        startForegroundSafely()
+        ensureOverlayAttached()
+        return START_STICKY
     }
 
     override fun onDestroy() {
-        stopListening()
+        isRunning = false
+        isListening = false
+        if (::voiceController.isInitialized) {
+            voiceController.onStopListening()
+        }
         sileroVad?.release()
         sileroVad = null
         detachOverlay()
@@ -153,61 +163,7 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
         }.invokeOnCompletion {
             serviceScope.cancel()
         }
-        if (instance === this) instance = null
         super.onDestroy()
-    }
-
-    fun refreshVisibility() {
-        if (!::uiPrefs.isInitialized) return
-        if (!uiPrefs.overlayEnabled) {
-            if (isListening) stopListening()
-            detachOverlay()
-            return
-        }
-
-        // Always keep visible while actively listening so user sees live waves & stop button.
-        if (isListening) {
-            ensureOverlayAttached()
-            return
-        }
-
-        if (!uiPrefs.showOnlyWithKeyboard) {
-            ensureOverlayAttached()
-            return
-        }
-
-        val (keyboardOpen, editableNonPassword) = inspectKeyboardAndField()
-        val shouldShow = keyboardOpen && editableNonPassword
-        if (shouldShow) {
-            ensureOverlayAttached()
-        } else {
-            if (uiPrefs.autoStopWhenBubbleHides && isListening) {
-                stopListening()
-            }
-            setExpanded(false)
-            detachOverlay()
-        }
-    }
-
-    private fun inspectKeyboardAndField(): Pair<Boolean, Boolean> {
-        val keyboardOpen = try {
-            windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-        } catch (_: Throwable) {
-            false
-        }
-        if (!keyboardOpen) return false to false
-
-        val focused = try {
-            rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        } catch (_: Throwable) {
-            null
-        } ?: return true to true // Keyboard is visible even if app hides node tree (e.g., WebView).
-
-        return if (focused.isPassword) {
-            true to false // Never show or inject into password fields!
-        } else {
-            true to (focused.isEditable || focused.className?.contains("EditText") == true)
-        }
     }
 
     private fun attachSileroIfReady() {
@@ -222,35 +178,92 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun startForegroundSafely() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                nm?.createNotificationChannel(
+                    NotificationChannel(
+                        CHANNEL_ID,
+                        getString(R.string.notif_channel_name),
+                        NotificationManager.IMPORTANCE_LOW
+                    ).apply { setShowBadge(false) }
+                )
+            }
+            val openPending = PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val stopPending = PendingIntent.getService(
+                this,
+                1,
+                Intent(this, FloatingVoiceService::class.java).apply { action = ACTION_STOP },
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_mic)
+                .setContentTitle(getString(R.string.app_name))
+                .setContentText(getString(R.string.notif_pill_ready))
+                .setContentIntent(openPending)
+                .setOngoing(true)
+                .addAction(R.drawable.ic_close, getString(R.string.btn_stop_pill), stopPending)
+                .build()
+
+            val hasMic = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && hasMic) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notif,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notif)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private fun ensureOverlayAttached() {
-        if (isBubbleAttached && binding != null) return
+        if (binding != null) return
         val wm = windowManager ?: return
 
         val vb = OverlayVoiceBubbleBinding.inflate(LayoutInflater.from(this))
         binding = vb
 
         val metrics = resources.displayMetrics
-        val defaultX = (metrics.widthPixels - dp(72)).coerceAtLeast(16)
-        val defaultY = (metrics.heightPixels * 0.54f).toInt()
+        val defaultX = (metrics.widthPixels - dp(68)).coerceAtLeast(16)
+        val defaultY = (metrics.heightPixels * 0.56f).toInt()
         val savedX = uiPrefs.bubbleX
         val savedY = uiPrefs.bubbleY
+
+        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            overlayType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = if (savedX >= 0) savedX.coerceIn(0, metrics.widthPixels - dp(54)) else defaultX
+            x = if (savedX >= 0) savedX.coerceIn(0, metrics.widthPixels - dp(56)) else defaultX
             y = if (savedY >= 0) savedY.coerceIn(dp(40), metrics.heightPixels - dp(110)) else defaultY
         }
         layoutParams = params
 
-        // Draggable collapsed orb; single tap immediately expands & starts listening!
         vb.bubbleCollapsed.setOnTouchListener(object : View.OnTouchListener {
             private var startX = 0
             private var startY = 0
@@ -274,19 +287,15 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
                         val dy = (event.rawY - touchY).toInt()
                         if (abs(dx) > 10 || abs(dy) > 10) {
                             moved = true
-                            p.x = (startX + dx).coerceIn(0, metrics.widthPixels - dp(54))
+                            p.x = (startX + dx).coerceIn(0, metrics.widthPixels - dp(56))
                             p.y = (startY + dy).coerceIn(dp(36), metrics.heightPixels - dp(96))
-                            try {
-                                windowManager?.updateViewLayout(vb.root, p)
-                            } catch (_: Throwable) {
-                            }
+                            safeUpdateLayout(vb.root, p)
                         }
                         return true
                     }
                     MotionEvent.ACTION_UP -> {
                         if (moved) {
-                            uiPrefs.bubbleX = p.x
-                            uiPrefs.bubbleY = p.y
+                            snapBubbleToEdge(vb.root, p, metrics.widthPixels)
                         } else {
                             performTick()
                             startListening()
@@ -298,7 +307,6 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
             }
         })
 
-        // Also allow dragging the expanded pill cleanly
         vb.panelExpanded.setOnTouchListener(object : View.OnTouchListener {
             private var startX = 0
             private var startY = 0
@@ -318,10 +326,7 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
                     MotionEvent.ACTION_MOVE -> {
                         p.x = (startX + (event.rawX - touchX).toInt()).coerceIn(0, metrics.widthPixels - dp(120))
                         p.y = (startY + (event.rawY - touchY).toInt()).coerceIn(dp(36), metrics.heightPixels - dp(96))
-                        try {
-                            windowManager?.updateViewLayout(vb.root, p)
-                        } catch (_: Throwable) {
-                        }
+                        safeUpdateLayout(vb.root, p)
                         return true
                     }
                     MotionEvent.ACTION_UP -> {
@@ -339,22 +344,64 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
             if (isListening) stopListening() else startListening()
         }
 
+        vb.btnFloatCopy.setOnClickListener {
+            performTick()
+            if (lastCopiedText.isNotEmpty()) {
+                copyToClipboard(lastCopiedText)
+                Toast.makeText(this, R.string.toast_copied_paste, Toast.LENGTH_SHORT).show()
+            } else {
+                startActivity(
+                    Intent(this, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    }
+                )
+            }
+        }
+
         vb.btnFloatClose.setOnClickListener {
             performTick()
             stopListening()
             setExpanded(false)
-            if (uiPrefs.showOnlyWithKeyboard) {
-                detachOverlay()
-            }
+        }
+
+        vb.btnFloatClose.setOnLongClickListener {
+            performDoubleTick()
+            uiPrefs.overlayEnabled = false
+            stopSelf()
+            true
         }
 
         try {
             wm.addView(vb.root, params)
-            isBubbleAttached = true
-            setExpanded(isExpanded || isListening)
         } catch (_: Throwable) {
             binding = null
-            isBubbleAttached = false
+            stopSelf()
+        }
+    }
+
+    private fun snapBubbleToEdge(view: View, params: WindowManager.LayoutParams, screenWidth: Int) {
+        val targetX = if (params.x + dp(28) < screenWidth / 2) {
+            dp(10)
+        } else {
+            (screenWidth - dp(66)).coerceAtLeast(dp(10))
+        }
+        val anim = ValueAnimator.ofInt(params.x, targetX).apply {
+            duration = 180L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { va ->
+                params.x = va.animatedValue as Int
+                safeUpdateLayout(view, params)
+            }
+        }
+        anim.start()
+        uiPrefs.bubbleX = targetX
+        uiPrefs.bubbleY = params.y
+    }
+
+    private fun safeUpdateLayout(view: View, params: WindowManager.LayoutParams) {
+        try {
+            windowManager?.updateViewLayout(view, params)
+        } catch (_: Throwable) {
         }
     }
 
@@ -365,7 +412,6 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
         } catch (_: Throwable) {
         }
         binding = null
-        isBubbleAttached = false
     }
 
     private fun setExpanded(expand: Boolean) {
@@ -395,7 +441,6 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
         postProcessor.reset()
         isListening = true
         setExpanded(true)
-        startForegroundMicSafely()
         voiceController.onStartListening(uiPrefs.selectedEngine, uiPrefs.selectedLanguage)
     }
 
@@ -404,9 +449,7 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
         if (::voiceController.isInitialized) {
             voiceController.onStopListening()
         }
-        stopForegroundSafely()
         updateOverlayUi(MicUiState.IDLE, getString(R.string.status_idle))
-        setExpanded(false)
     }
 
     private fun handleUtterance(
@@ -419,18 +462,20 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
                 updateOverlayUi(MicUiState.PROCESSING, "${engine.label}…")
                 val result = sttDispatcher.transcribeWithFallback(pcm, engine, language)
                 if (result.text != null) {
-                    val before = getTextBeforeCursor()
-                    val cleaned = postProcessor.process(result.text, before)
-                    if (cleaned != null) {
-                        val inserted = insertIntoFocusedField(cleaned)
-                        val statusLabel = when {
-                            result.fellBackFrom != null -> "Offline"
-                            inserted -> "✓ ${result.usedEngine.label}"
-                            else -> "✓ Copied"
-                        }
+                    val cleaned = postProcessor.process(result.text, null)?.trim()
+                    if (!cleaned.isNullOrEmpty()) {
+                        lastCopiedText = cleaned
+                        copyToClipboard(cleaned)
+                        historyStore.add(cleaned, result.usedEngine.label)
+                        val preview = if (cleaned.length > 36) "${cleaned.take(36)}…" else cleaned
+                        Toast.makeText(
+                            this@FloatingVoiceService,
+                            "✓ कॉपी: $preview",
+                            Toast.LENGTH_SHORT
+                        ).show()
                         updateOverlayUi(
                             if (isListening) MicUiState.LISTENING else MicUiState.IDLE,
-                            statusLabel
+                            if (result.fellBackFrom != null) "✓ Offline" else "✓ Copied!"
                         )
                     } else {
                         updateOverlayUi(
@@ -440,7 +485,7 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
                     }
                 } else {
                     val err = result.errorMessage ?: "Error"
-                    Toast.makeText(this@VoiceOverlayAccessibilityService, err, Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@FloatingVoiceService, err, Toast.LENGTH_LONG).show()
                     updateOverlayUi(
                         if (isListening) MicUiState.LISTENING else MicUiState.IDLE,
                         err.take(18)
@@ -450,66 +495,9 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun getTextBeforeCursor(): CharSequence? = try {
-        val node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        node?.text?.takeLast(16)
-    } catch (_: Throwable) {
-        null
-    }
-
-    /**
-     * Inserts transcribed text cleanly into the currently focused editable field
-     * while the user keeps their default keyboard (Gboard, Samsung, etc.).
-     * Falls back: ACTION_SET_TEXT → ACTION_PASTE → Clipboard copy.
-     */
-    private fun insertIntoFocusedField(textToInsert: String): Boolean {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val focused = try {
-            rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        } catch (_: Throwable) {
-            null
-        }
-
-        if (focused != null && !focused.isPassword) {
-            // Strategy 1: ACTION_SET_TEXT splicing at current cursor/selection
-            try {
-                val existing = if (focused.isShowingHintText) "" else focused.text?.toString().orEmpty()
-                val selStart = focused.textSelectionStart.coerceIn(0, existing.length)
-                val selEnd = focused.textSelectionEnd.coerceIn(selStart, existing.length)
-                val updated = if (focused.textSelectionStart >= 0) {
-                    existing.substring(0, selStart) + textToInsert + existing.substring(selEnd)
-                } else {
-                    existing + textToInsert
-                }
-                val args = Bundle().apply {
-                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, updated)
-                }
-                if (focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
-                    val newCursor = if (focused.textSelectionStart >= 0) selStart + textToInsert.length else updated.length
-                    val selArgs = Bundle().apply {
-                        putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, newCursor)
-                        putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, newCursor)
-                    }
-                    focused.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs)
-                    cm?.setPrimaryClip(ClipData.newPlainText("AI Voice", textToInsert.trim()))
-                    return true
-                }
-            } catch (_: Throwable) {
-            }
-
-            // Strategy 2: Clipboard + ACTION_PASTE (works great in Chrome / WebViews / WhatsApp)
-            try {
-                cm?.setPrimaryClip(ClipData.newPlainText("AI Voice", textToInsert))
-                if (focused.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
-                    return true
-                }
-            } catch (_: Throwable) {
-            }
-        }
-
-        // Strategy 3: Safe fallback — copy to clipboard so spoken text is never lost.
-        cm?.setPrimaryClip(ClipData.newPlainText("AI Voice", textToInsert.trim()))
-        return false
+    private fun copyToClipboard(text: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        cm.setPrimaryClip(ClipData.newPlainText("AI Voice", text))
     }
 
     private fun updateOverlayUi(state: MicUiState, message: String?) {
@@ -546,51 +534,6 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun startForegroundMicSafely() {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                nm?.createNotificationChannel(
-                    NotificationChannel(
-                        CHANNEL_ID,
-                        getString(R.string.notif_channel_name),
-                        NotificationManager.IMPORTANCE_LOW
-                    ).apply { setShowBadge(false) }
-                )
-            }
-            val openPending = PendingIntent.getActivity(
-                this,
-                0,
-                Intent(this, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_mic)
-                .setContentTitle(getString(R.string.app_name))
-                .setContentText(getString(R.string.notif_listening_active))
-                .setContentIntent(openPending)
-                .setOngoing(true)
-                .build()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notif,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                )
-            } else {
-                startForeground(NOTIFICATION_ID, notif)
-            }
-        } catch (_: Throwable) {
-        }
-    }
-
-    private fun stopForegroundSafely() {
-        try {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } catch (_: Throwable) {
-        }
-    }
-
     private fun performTick() {
         getVibrator()?.takeIf { it.hasVibrator() }?.vibrate(
             VibrationEffect.createOneShot(10L, VibrationEffect.DEFAULT_AMPLITUDE)
@@ -615,19 +558,25 @@ class VoiceOverlayAccessibilityService : AccessibilityService() {
         (value * resources.displayMetrics.density).toInt()
 
     companion object {
-        private const val CHANNEL_ID = "ai_voice_overlay_mic"
-        private const val NOTIFICATION_ID = 4201
-        private const val VISIBILITY_THROTTLE_MS = 180L
+        const val ACTION_STOP = "com.aivoicekeyboard.app.action.STOP_PILL"
+        private const val CHANNEL_ID = "ai_voice_floating_pill"
+        private const val NOTIFICATION_ID = 4301
 
         @Volatile
-        private var instance: VoiceOverlayAccessibilityService? = null
+        var isRunning: Boolean = false
+            private set
 
-        fun isRunning(): Boolean = instance != null
-
-        fun notifySettingsChanged() {
-            instance?.mainHandler?.post {
-                instance?.refreshVisibility()
+        fun start(context: Context) {
+            val intent = Intent(context, FloatingVoiceService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
             }
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, FloatingVoiceService::class.java))
         }
     }
 }

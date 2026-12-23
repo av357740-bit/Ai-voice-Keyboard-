@@ -1,32 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand -->
-    <color name="accent_primary">#14B8A6</color>
-    <color name="accent_primary_pressed">#0D9488</color>
+    <color name="accent_primary">#2DD4BF</color>
+    <color name="accent_secondary">#22D3EE</color>
+    <color name="accent_primary_pressed">#14B8A6</color>
     <color name="accent_primary_soft">#134E4A</color>
     <color name="accent_on_primary">#042F2E</color>
 
-    <!-- Status colors -->
-    <color name="status_idle">#94A3B8</color>
+    <color name="status_idle">#64748B</color>
     <color name="status_listening">#2DD4BF</color>
     <color name="status_processing">#FBBF24</color>
     <color name="status_paused">#818CF8</color>
     <color name="status_error">#F87171</color>
 
-    <!-- Dark surfaces -->
-    <color name="app_bg">#0B1120</color>
+    <color name="app_bg">#060A12</color>
     <color name="card_bg">#111827</color>
-    <color name="kb_bg">#0F172A</color>
-    <color name="strip_bg">#1E293B</color>
-    <color name="key_bg">#334155</color>
-    <color name="key_bg_pressed">#475569</color>
-    <color name="key_action_bg">#1E293B</color>
-    <color name="key_action_pressed">#334155</color>
-    <color name="chip_bg">#0F172A</color>
+    <color name="card_stroke">#223047</color>
+    <color name="kb_bg">#0B1120</color>
+    <color name="strip_bg">#111827</color>
+    <color name="key_bg">#1E293B</color>
+    <color name="key_bg_pressed">#334155</color>
+    <color name="key_action_bg">#0F172A</color>
+    <color name="key_action_pressed">#1E293B</color>
+    <color name="chip_bg">#0B1220</color>
     <color name="chip_text">#CBD5E1</color>
-    <color name="divider_color">#334155</color>
+    <color name="divider_color">#223047</color>
 
-    <!-- Text -->
     <color name="text_primary">#F8FAFC</color>
     <color name="text_secondary">#94A3B8</color>
     <color name="key_text">#F8FAFC</color>
