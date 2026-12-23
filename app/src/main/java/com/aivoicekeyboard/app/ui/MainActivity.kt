@@ -6,15 +6,20 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -22,8 +27,15 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.widget.ImageViewCompat
 import com.aivoicekeyboard.app.R
 import com.aivoicekeyboard.app.audio.NoFocusAudioRecorder
+import com.aivoicekeyboard.app.data.LocalDictionaryStore
+import com.aivoicekeyboard.app.data.LocalNotesStore
+import com.aivoicekeyboard.app.data.LocalSnippetsStore
+import com.aivoicekeyboard.app.data.LocalStyleStore
+import com.aivoicekeyboard.app.data.NoteItem
+import com.aivoicekeyboard.app.data.StyleTone
 import com.aivoicekeyboard.app.databinding.ActivityMainBinding
 import com.aivoicekeyboard.app.engine.DownloadState
 import com.aivoicekeyboard.app.engine.OfflineModelSpec
@@ -53,23 +65,28 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Play Protect-friendly dark-glass setup & settings screen (v0.3.0):
- * - NO AccessibilityService, NO keyboard replacement (Gboard/Samsung stays untouched!)
- * - Floating voice pill with glowing 9-bar live waveform + auto-clipboard copy
- * - Persistent Voice History with 1-tap Copy & Delete
- * - Real in-app Live Mic & AI Test
- * - Offline (sherpa-onnx) + Groq + Sarvam (saaras:v4) + ANY OpenAI-compatible Custom AI
+ * 5-tab openwhispr-inspired local-first voice dictation app (v0.4.0, Step 2):
+ * - NO login, NO paywall, NO cloud sync, NO AccessibilityService, NO keyboard replacement
+ * - Tabs: Dictate (Brand Glass Hero + Live Wave), Notes, History, Smart (Dict/Snippets/Style), Settings
+ * - Developer: Pravej Ahmad
  */
 class MainActivity : AppCompatActivity() {
+
+    private enum class AppTab { DICTATE, NOTES, HISTORY, SMART, SETTINGS }
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var uiPrefs: UiPrefs
     private lateinit var securePrefs: KeystoreSecurePrefs
     private lateinit var historyStore: VoiceHistoryStore
+    private lateinit var notesStore: LocalNotesStore
+    private lateinit var dictionaryStore: LocalDictionaryStore
+    private lateinit var snippetsStore: LocalSnippetsStore
+    private lateinit var styleStore: LocalStyleStore
     private lateinit var sttDispatcher: SttDispatcher
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var downloadJob: Job? = null
+    private var currentTab = AppTab.DICTATE
 
     private var testRecorder: NoFocusAudioRecorder? = null
     private val testSamplesLock = Any()
@@ -77,6 +94,7 @@ class MainActivity : AppCompatActivity() {
     private var testSampleCount = 0
     private var isLiveTesting = false
     private var lastLiveTranscript = ""
+    private var lastLiveEngineLabel = "Offline"
 
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -98,11 +116,18 @@ class MainActivity : AppCompatActivity() {
         uiPrefs = UiPrefs(this)
         securePrefs = KeystoreSecurePrefs(this)
         historyStore = VoiceHistoryStore(this)
+        notesStore = LocalNotesStore(this)
+        dictionaryStore = LocalDictionaryStore(this)
+        snippetsStore = LocalSnippetsStore(this)
+        styleStore = LocalStyleStore(this)
         sttDispatcher = SttDispatcher(this, securePrefs)
 
+        bindTabs()
         bindOnboardingControls()
         bindLiveMicTest()
-        bindHistoryCard()
+        bindNotesTab()
+        bindHistoryTab()
+        bindSmartTab()
         bindEngineAndLanguageControls()
         bindOfflineModelCard()
         bindGroqCard()
@@ -112,6 +137,7 @@ class MainActivity : AppCompatActivity() {
         bindAboutCard()
         setupExitConfirmation()
 
+        selectTab(AppTab.DICTATE)
         refreshAllUi()
     }
 
@@ -134,6 +160,71 @@ class MainActivity : AppCompatActivity() {
             .invokeOnCompletion { activityScope.cancel() }
         super.onDestroy()
     }
+
+    // ==================== NAVIGATION ====================
+
+    private fun bindTabs() {
+        binding.tabBtnDictate.setOnClickListener { selectTab(AppTab.DICTATE) }
+        binding.tabBtnNotes.setOnClickListener { selectTab(AppTab.NOTES) }
+        binding.tabBtnHistory.setOnClickListener { selectTab(AppTab.HISTORY) }
+        binding.tabBtnSmart.setOnClickListener { selectTab(AppTab.SMART) }
+        binding.tabBtnSettings.setOnClickListener { selectTab(AppTab.SETTINGS) }
+    }
+
+    private fun selectTab(tab: AppTab) {
+        currentTab = tab
+        binding.pageDictate.visibility = if (tab == AppTab.DICTATE) View.VISIBLE else View.GONE
+        binding.pageNotes.visibility = if (tab == AppTab.NOTES) View.VISIBLE else View.GONE
+        binding.pageHistory.visibility = if (tab == AppTab.HISTORY) View.VISIBLE else View.GONE
+        binding.pageSmart.visibility = if (tab == AppTab.SMART) View.VISIBLE else View.GONE
+        binding.pageSettings.visibility = if (tab == AppTab.SETTINGS) View.VISIBLE else View.GONE
+
+        styleTab(binding.ivTabDictate, binding.tvTabDictate, tab == AppTab.DICTATE)
+        styleTab(binding.ivTabNotes, binding.tvTabNotes, tab == AppTab.NOTES)
+        styleTab(binding.ivTabHistory, binding.tvTabHistory, tab == AppTab.HISTORY)
+        styleTab(binding.ivTabSmart, binding.tvTabSmart, tab == AppTab.SMART)
+        styleTab(binding.ivTabSettings, binding.tvTabSettings, tab == AppTab.SETTINGS)
+
+        when (tab) {
+            AppTab.NOTES -> refreshNotesList()
+            AppTab.HISTORY -> refreshHistoryList()
+            AppTab.SMART -> refreshSmartTab()
+            AppTab.SETTINGS -> {
+                refreshOfflineStatus()
+                refreshApiStatuses()
+            }
+            AppTab.DICTATE -> refreshSetupStatus()
+        }
+    }
+
+    private fun styleTab(icon: ImageView, label: TextView, selected: Boolean) {
+        val color = ContextCompat.getColor(
+            this,
+            if (selected) R.color.ow_brand_solid else R.color.ow_text_secondary
+        )
+        ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(color))
+        label.setTextColor(color)
+        label.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+    }
+
+    private fun setupExitConfirmation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (currentTab != AppTab.DICTATE) {
+                    selectTab(AppTab.DICTATE)
+                    return
+                }
+                MaterialAlertDialogBuilder(this@MainActivity)
+                    .setTitle(R.string.exit_dialog_title)
+                    .setMessage(R.string.exit_dialog_msg)
+                    .setNegativeButton(R.string.exit_no, null)
+                    .setPositiveButton(R.string.exit_yes) { _, _ -> finish() }
+                    .show()
+            }
+        })
+    }
+
+    // ==================== TAB 1: DICTATE & PILL ====================
 
     private fun bindOnboardingControls() {
         binding.btnGrantMic.setOnClickListener {
@@ -212,25 +303,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
         binding.btnCopyLiveResult.setOnClickListener {
-            if (lastLiveTranscript.isNotBlank()) {
-                copyText(lastLiveTranscript)
-            }
+            if (lastLiveTranscript.isNotBlank()) copyText(lastLiveTranscript)
         }
-    }
-
-    private fun bindHistoryCard() {
-        binding.btnClearHistory.setOnClickListener {
-            val items = historyStore.list()
-            if (items.isEmpty()) return@setOnClickListener
-            MaterialAlertDialogBuilder(this)
-                .setTitle("History साफ़ करें?")
-                .setMessage("क्या आप सभी सेव हुई आवाज़ें हटाना चाहते हैं?")
-                .setNegativeButton(R.string.exit_no, null)
-                .setPositiveButton("हाँ, हटाएँ") { _, _ ->
-                    historyStore.clearAll()
-                    refreshHistoryList()
-                }
-                .show()
+        binding.btnShareLiveResult.setOnClickListener {
+            if (lastLiveTranscript.isNotBlank()) shareText(lastLiveTranscript)
+        }
+        binding.btnSaveLiveToNote.setOnClickListener {
+            if (lastLiveTranscript.isNotBlank()) {
+                notesStore.add(content = lastLiveTranscript, engineLabel = lastLiveEngineLabel)
+                Toast.makeText(this, R.string.toast_saved_note, Toast.LENGTH_SHORT).show()
+                refreshNotesList()
+            }
         }
     }
 
@@ -243,7 +326,7 @@ class MainActivity : AppCompatActivity() {
 
         synchronized(testSamplesLock) { testSampleCount = 0 }
         lastLiveTranscript = ""
-        binding.btnCopyLiveResult.visibility = View.GONE
+        binding.layoutLiveActions.visibility = View.GONE
 
         val recorder = NoFocusAudioRecorder(
             context = this,
@@ -316,16 +399,17 @@ class MainActivity : AppCompatActivity() {
                 val cleanText = result.text.trim()
                 if (cleanText.isNotEmpty()) {
                     lastLiveTranscript = cleanText
-                    binding.btnCopyLiveResult.visibility = View.VISIBLE
+                    lastLiveEngineLabel = result.usedEngine.label
+                    binding.layoutLiveActions.visibility = View.VISIBLE
                     historyStore.add(cleanText, result.usedEngine.label)
                     refreshHistoryList()
                 }
                 val prefix = if (result.fellBackFrom != null) {
                     "⚠️ ${result.fellBackFrom.label} फेल (${result.errorMessage}) → Offline नतीजा:\n"
                 } else {
-                    "✅ ${result.usedEngine.label} काम कर रहा है:\n"
+                    "✅ ${result.usedEngine.label}:\n"
                 }
-                binding.tvLiveTestResult.text = "$prefix\"${cleanText.ifBlank { "(कोई शब्द नहीं मिला)" }}\""
+                binding.tvLiveTestResult.text = "$prefix${cleanText.ifBlank { "(कोई शब्द नहीं मिला)" }}"
             } else {
                 binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.ERROR)
                 binding.tvLiveTestResult.text = "❌ ${result.usedEngine.label} फेल: ${result.errorMessage ?: "Unknown error"}"
@@ -344,6 +428,333 @@ class MainActivity : AppCompatActivity() {
             binding.btnLiveTest.isEnabled = true
         }
     }
+
+    // ==================== TAB 2: NOTES ====================
+
+    private fun bindNotesTab() {
+        binding.btnNewNote.setOnClickListener {
+            showNoteEditorDialog(null)
+        }
+        binding.etNotesSearch.addTextChangedListener(simpleWatcher {
+            refreshNotesList()
+        })
+    }
+
+    private fun refreshNotesList() {
+        val container = binding.layoutNotesList
+        container.removeAllViews()
+        val query = binding.etNotesSearch.text?.toString().orEmpty()
+        val items = notesStore.list(query)
+        binding.tvNotesEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+
+        val dateFmt = SimpleDateFormat("dd MMM, HH:mm", Locale.US)
+        for (note in items) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_ow_card)
+                val pad = dp(14)
+                setPadding(pad, pad, pad, pad)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(10) }
+                setOnClickListener { showNoteEditorDialog(note) }
+            }
+
+            val titlePrefix = if (note.pinned) "📌 " else ""
+            card.addView(TextView(this).apply {
+                text = "$titlePrefix${note.title}"
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ow_text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                setTypeface(null, Typeface.BOLD)
+                maxLines = 1
+            })
+
+            card.addView(TextView(this).apply {
+                text = note.enhancedContent ?: note.content
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ow_text_secondary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                maxLines = 3
+                setPadding(0, dp(4), 0, dp(6))
+            })
+
+            val footer = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val timeStr = if (note.updatedAtMs > 0L) dateFmt.format(Date(note.updatedAtMs)) else ""
+            footer.addView(TextView(this).apply {
+                text = "${note.engineLabel}  •  $timeStr"
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ow_text_tertiary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            footer.addView(smallActionButton("कॉपी") { copyText(note.enhancedContent ?: note.content) })
+            footer.addView(smallActionButton("शेयर") { shareText(note.enhancedContent ?: note.content) })
+            card.addView(footer)
+            container.addView(card)
+        }
+    }
+
+    private fun showNoteEditorDialog(existing: NoteItem?) {
+        val wrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = dp(18)
+            setPadding(pad, dp(8), pad, dp(4))
+        }
+        val etTitle = EditText(this).apply {
+            hint = "Title (optional)"
+            setText(existing?.title.orEmpty())
+            setBackgroundResource(R.drawable.bg_ow_input)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ow_text_primary))
+            setHintTextColor(ContextCompat.getColor(this@MainActivity, R.color.ow_text_tertiary))
+        }
+        val etContent = EditText(this).apply {
+            hint = "नोट लिखें…"
+            setText(existing?.content.orEmpty())
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 5
+            gravity = Gravity.TOP or Gravity.START
+            setBackgroundResource(R.drawable.bg_ow_input)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ow_text_primary))
+            setHintTextColor(ContextCompat.getColor(this@MainActivity, R.color.ow_text_tertiary))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        wrapper.addView(etTitle)
+        wrapper.addView(etContent)
+
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(if (existing == null) "नया नोट" else "नोट एडिट करें")
+            .setView(wrapper)
+            .setNegativeButton("रद्द करें", null)
+            .setPositiveButton("सेव करें") { _, _ ->
+                val content = etContent.text?.toString().orEmpty().trim()
+                if (content.isEmpty()) return@setPositiveButton
+                val title = etTitle.text?.toString().orEmpty().trim()
+                if (existing == null) {
+                    notesStore.add(content = content, title = title.ifBlank { null }, engineLabel = "Manual")
+                } else {
+                    notesStore.update(existing.id, title, content)
+                }
+                refreshNotesList()
+            }
+
+        if (existing != null) {
+            builder.setNeutralButton(if (existing.pinned) "Unpin" else "Pin / Delete") { _, _ ->
+                if (existing.pinned) {
+                    notesStore.update(existing.id, existing.title, existing.content, pinned = false)
+                    refreshNotesList()
+                } else {
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(existing.title)
+                        .setItems(arrayOf("📌 Pin करें", "🗑 डिलीट करें")) { _, which ->
+                            if (which == 0) {
+                                notesStore.update(existing.id, existing.title, existing.content, pinned = true)
+                            } else {
+                                notesStore.delete(existing.id)
+                            }
+                            refreshNotesList()
+                        }
+                        .show()
+                }
+            }
+        }
+        builder.show()
+    }
+
+    // ==================== TAB 3: HISTORY ====================
+
+    private fun bindHistoryTab() {
+        binding.btnClearHistory.setOnClickListener {
+            if (historyStore.list().isEmpty()) return@setOnClickListener
+            MaterialAlertDialogBuilder(this)
+                .setTitle("History साफ़ करें?")
+                .setMessage("क्या आप सभी सेव हुई आवाज़ें हटाना चाहते हैं?")
+                .setNegativeButton(R.string.exit_no, null)
+                .setPositiveButton("हाँ, हटाएँ") { _, _ ->
+                    historyStore.clearAll()
+                    refreshHistoryList()
+                }
+                .show()
+        }
+        binding.etHistorySearch.addTextChangedListener(simpleWatcher {
+            refreshHistoryList()
+        })
+    }
+
+    private fun refreshHistoryList() {
+        val container = binding.layoutHistoryList
+        container.removeAllViews()
+        val query = binding.etHistorySearch.text?.toString().orEmpty().trim().lowercase(Locale.ROOT)
+        val allItems = historyStore.list()
+        val items = if (query.isEmpty()) {
+            allItems
+        } else {
+            allItems.filter {
+                it.text.lowercase(Locale.ROOT).contains(query) ||
+                    it.engineLabel.lowercase(Locale.ROOT).contains(query)
+            }
+        }
+        binding.tvHistoryEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        binding.btnClearHistory.visibility = if (allItems.isEmpty()) View.GONE else View.VISIBLE
+
+        val timeFmt = SimpleDateFormat("dd MMM, HH:mm", Locale.US)
+        for (item in items) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_ow_card)
+                val pad = dp(12)
+                setPadding(pad, pad, pad, pad)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+            }
+
+            card.addView(TextView(this).apply {
+                text = item.text
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ow_text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            })
+
+            val footer = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(6), 0, 0)
+            }
+            val timeLabel = if (item.timestampMs > 0L) timeFmt.format(Date(item.timestampMs)) else ""
+            footer.addView(TextView(this).apply {
+                text = "${item.engineLabel}  •  $timeLabel"
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ow_text_secondary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            footer.addView(smallActionButton("कॉपी") { copyText(item.text) })
+            footer.addView(smallActionButton("Note") {
+                notesStore.add(content = item.text, engineLabel = item.engineLabel)
+                Toast.makeText(this@MainActivity, R.string.toast_saved_note, Toast.LENGTH_SHORT).show()
+            })
+            footer.addView(smallActionButton("हटाएँ") {
+                historyStore.delete(item.id)
+                refreshHistoryList()
+            })
+
+            card.addView(footer)
+            container.addView(card)
+        }
+    }
+
+    // ==================== TAB 4: SMART HUB ====================
+
+    private fun bindSmartTab() {
+        binding.btnAddDictWord.setOnClickListener {
+            val word = binding.etDictWord.text?.toString().orEmpty().trim()
+            if (word.isEmpty()) return@setOnClickListener
+            dictionaryStore.add(word)
+            binding.etDictWord.setText("")
+            refreshSmartTab()
+        }
+
+        binding.btnAddSnippet.setOnClickListener {
+            val trigger = binding.etSnippetTrigger.text?.toString().orEmpty().trim()
+            val replacement = binding.etSnippetReplacement.text?.toString().orEmpty()
+            if (trigger.isEmpty() || replacement.isEmpty()) {
+                Toast.makeText(this, "Trigger और पूरा टेक्स्ट दोनों भरें", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            snippetsStore.upsert(trigger, replacement)
+            binding.etSnippetTrigger.setText("")
+            binding.etSnippetReplacement.setText("")
+            refreshSmartTab()
+        }
+
+        binding.chipToneClean.setOnClickListener { setStyleTone(StyleTone.CLEAN) }
+        binding.chipToneFormal.setOnClickListener { setStyleTone(StyleTone.FORMAL) }
+        binding.chipToneCasual.setOnClickListener { setStyleTone(StyleTone.CASUAL) }
+        binding.chipToneBullets.setOnClickListener { setStyleTone(StyleTone.BULLETS) }
+        binding.chipToneHinglish.setOnClickListener { setStyleTone(StyleTone.HINGLISH) }
+    }
+
+    private fun setStyleTone(tone: StyleTone) {
+        val current = styleStore.load()
+        styleStore.save(current.copy(tone = tone))
+        refreshStyleToneChips()
+    }
+
+    private fun refreshSmartTab() {
+        val words = dictionaryStore.list()
+        binding.tvSmartDictTitle.text = "Personal Dictionary (${words.size})"
+        binding.layoutDictList.removeAllViews()
+        for (entry in words) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.bg_ow_input)
+                setPadding(dp(10), dp(6), dp(6), dp(6))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(5) }
+            }
+            row.addView(TextView(this).apply {
+                text = entry.word
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ow_text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            row.addView(smallActionButton("✕") {
+                dictionaryStore.delete(entry.id)
+                refreshSmartTab()
+            })
+            binding.layoutDictList.addView(row)
+        }
+
+        val snippets = snippetsStore.list()
+        binding.tvSmartSnippetsTitle.text = "Snippets (${snippets.size})"
+        binding.layoutSnippetsList.removeAllViews()
+        for (snip in snippets) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.bg_ow_input)
+                setPadding(dp(10), dp(6), dp(6), dp(6))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(5) }
+            }
+            row.addView(TextView(this).apply {
+                text = "\"${snip.trigger}\" → ${snip.replacement}"
+                maxLines = 2
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.ow_text_primary))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            row.addView(smallActionButton("✕") {
+                snippetsStore.delete(snip.id)
+                refreshSmartTab()
+            })
+            binding.layoutSnippetsList.addView(row)
+        }
+
+        refreshStyleToneChips()
+    }
+
+    private fun refreshStyleToneChips() {
+        val tone = styleStore.load().tone
+        applyChip(binding.chipToneClean, tone == StyleTone.CLEAN)
+        applyChip(binding.chipToneFormal, tone == StyleTone.FORMAL)
+        applyChip(binding.chipToneCasual, tone == StyleTone.CASUAL)
+        applyChip(binding.chipToneBullets, tone == StyleTone.BULLETS)
+        applyChip(binding.chipToneHinglish, tone == StyleTone.HINGLISH)
+    }
+
+    // ==================== TAB 5: SETTINGS & ENGINES ====================
 
     private fun bindEngineAndLanguageControls() {
         binding.mainChipOffline.setOnClickListener { selectEngine(SttEngine.OFFLINE) }
@@ -575,25 +986,55 @@ class MainActivity : AppCompatActivity() {
                 }
             )
         }
+        binding.btnOpenLicenses.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.licenses_title)
+                .setMessage(R.string.licenses_body)
+                .setPositiveButton("ठीक है", null)
+                .show()
+        }
     }
 
-    private fun setupExitConfirmation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                MaterialAlertDialogBuilder(this@MainActivity)
-                    .setTitle(R.string.exit_dialog_title)
-                    .setMessage(R.string.exit_dialog_msg)
-                    .setNegativeButton(R.string.exit_no, null)
-                    .setPositiveButton(R.string.exit_yes) { _, _ -> finish() }
-                    .show()
-            }
-        })
+    // ==================== HELPERS ====================
+
+    private fun smallActionButton(label: String, onClick: () -> Unit): MaterialButton =
+        MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = label
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            setPadding(dp(8), 0, dp(8), 0)
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(30)
+            ).apply { marginStart = dp(4) }
+            setOnClickListener { onClick() }
+        }
+
+    private fun simpleWatcher(onChanged: () -> Unit): TextWatcher = object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+        override fun afterTextChanged(s: Editable?) = onChanged()
     }
 
     private fun copyText(text: String) {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         cm.setPrimaryClip(ClipData.newPlainText("AI Voice", text))
         Toast.makeText(this, R.string.toast_copied_paste, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun shareText(text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        try {
+            startActivity(Intent.createChooser(intent, getString(R.string.btn_share_result)))
+        } catch (_: Throwable) {
+            Toast.makeText(this, "Share नहीं खुल सका", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun openUrl(url: String) {
@@ -652,72 +1093,9 @@ class MainActivity : AppCompatActivity() {
         refreshChipStyles()
         refreshOfflineStatus()
         refreshApiStatuses()
+        refreshNotesList()
         refreshHistoryList()
-    }
-
-    private fun refreshHistoryList() {
-        val container = binding.layoutHistoryList
-        container.removeAllViews()
-        val items = historyStore.list().take(10)
-        binding.tvHistoryEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-        binding.btnClearHistory.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
-
-        val timeFmt = SimpleDateFormat("HH:mm", Locale.US)
-        for (item in items) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setBackgroundResource(R.drawable.bg_chip)
-                val padH = dp(12)
-                val padV = dp(8)
-                setPadding(padH, padV, padH, padV)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(6) }
-            }
-
-            val textCol = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-
-            textCol.addView(TextView(this).apply {
-                text = item.text
-                maxLines = 2
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            })
-
-            val timeLabel = if (item.timestampMs > 0L) timeFmt.format(Date(item.timestampMs)) else ""
-            textCol.addView(TextView(this).apply {
-                text = "${item.engineLabel}  •  $timeLabel"
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-            })
-
-            val copyBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                text = getString(R.string.btn_copy_item)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setPadding(dp(10), 0, dp(10), 0)
-                minWidth = 0
-                minimumWidth = 0
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    dp(34)
-                ).apply { marginStart = dp(8) }
-                setOnClickListener { copyText(item.text) }
-            }
-
-            row.addView(textCol)
-            row.addView(copyBtn)
-            row.setOnLongClickListener {
-                historyStore.delete(item.id)
-                refreshHistoryList()
-                true
-            }
-            container.addView(row)
-        }
+        refreshSmartTab()
     }
 
     private fun refreshOfflineStatus() {
@@ -769,6 +1147,8 @@ class MainActivity : AppCompatActivity() {
         val gate = uiPrefs.noiseGate
         val pause = uiPrefs.pauseDuration
 
+        binding.tvHeaderEngineBadge.text = engine.label
+
         applyChip(binding.mainChipOffline, engine == SttEngine.OFFLINE)
         applyChip(binding.mainChipGroq, engine == SttEngine.GROQ)
         applyChip(binding.mainChipSarvam, engine == SttEngine.SARVAM)
@@ -804,11 +1184,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyChip(chip: TextView, selected: Boolean) {
-        chip.setBackgroundResource(if (selected) R.drawable.bg_chip_selected else R.drawable.bg_chip)
+        chip.setBackgroundResource(if (selected) R.drawable.bg_ow_chip_selected else R.drawable.bg_ow_chip)
         chip.setTextColor(
             ContextCompat.getColor(
                 this,
-                if (selected) R.color.accent_on_primary else R.color.chip_text
+                if (selected) R.color.ow_text_on_solid else R.color.ow_text_primary
             )
         )
         chip.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)

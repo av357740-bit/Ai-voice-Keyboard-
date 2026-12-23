@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.AiVoiceKeyboard" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/accent_primary</item>
-        <item name="colorOnPrimary">@color/accent_on_primary</item>
-        <item name="android:colorBackground">@color/app_bg</item>
-        <item name="android:statusBarColor">@color/app_bg</item>
-        <item name="android:navigationBarColor">@color/app_bg</item>
+        <item name="colorPrimary">@color/ow_brand_solid</item>
+        <item name="colorOnPrimary">@color/ow_text_on_solid</item>
+        <item name="colorSecondary">@color/ow_accent_solid</item>
+        <item name="colorOnSecondary">@color/ow_text_on_solid</item>
+        <item name="colorSurface">@color/ow_surface_primary</item>
+        <item name="colorOnSurface">@color/ow_text_primary</item>
+        <item name="android:colorBackground">@color/ow_surface_primary</item>
+        <item name="android:statusBarColor">@color/ow_surface_primary</item>
+        <item name="android:navigationBarColor">@color/ow_surface_secondary</item>
     </style>
 </resources>

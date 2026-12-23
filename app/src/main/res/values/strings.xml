@@ -18,42 +18,72 @@
     <string name="lang_english">English</string>
     <string name="lang_hinglish">Hinglish</string>
 
+    <!-- Bottom tabs -->
+    <string name="tab_dictate">Dictate</string>
+    <string name="tab_notes">Notes</string>
+    <string name="tab_history">History</string>
+    <string name="tab_smart">Smart</string>
+    <string name="tab_settings">Settings</string>
+
     <string name="cd_mic_toggle">Toggle voice typing microphone</string>
     <string name="cd_copy_last">Copy last transcript</string>
     <string name="cd_close_popup">Close voice pill</string>
-    <string name="mic_permission_needed">कृपया ऐप खोलकर Mic अनुमति दें</string>
+    <string name="mic_permission_needed">कृपया पहले Mic अनुमति दें</string>
     <string name="overlay_permission_needed">कृपया Display over apps अनुमति दें</string>
     <string name="notif_channel_name">AI Voice Bubble</string>
     <string name="notif_pill_ready">फ़्लोटिंग माइक तैयार है</string>
     <string name="btn_stop_pill">बंद करें</string>
     <string name="toast_copied_paste">✓ कॉपी हो गया — Paste दबाएँ!</string>
+    <string name="toast_saved_note">✓ Note में सेव हो गया!</string>
 
-    <!-- Main activity -->
-    <string name="main_subtitle">Play Protect-Friendly • Gboard वैसा ही रहेगा • बिना वीडियो रोके बोलकर लिखें</string>
-    <string name="setup_card_title">त्वरित शुरुआत (कोई Accessibility नहीं!)</string>
+    <!-- Header & setup -->
+    <string name="main_subtitle">बिना वीडियो रोके बोलकर लिखें • आपका Gboard वैसा ही रहेगा</string>
+    <string name="setup_card_title">फ़्लोटिंग माइक (Play Protect-Friendly)</string>
     <string name="btn_grant_mic">1. Mic अनुमति दें</string>
     <string name="btn_mic_granted">✓ Mic अनुमति मिल गई</string>
     <string name="btn_grant_overlay">2. फ़्लोटिंग अनुमति दें (Overlay)</string>
     <string name="btn_overlay_granted">✓ Overlay अनुमति मिल गई</string>
     <string name="btn_start_pill">● फ़्लोटिंग माइक चालू करें</string>
     <string name="btn_stop_floating_pill">■ फ़्लोटिंग माइक बंद करें</string>
-    <string name="setup_tip">टैप करें → बोलें (असली लाइव वेव!) → अपने-आप कॉपी हो जाएगा → जहाँ चाहें Paste करें। (बबल को कहीं भी ड्रैग करें, किनारों पर खुद चिपक जाता है।)</string>
+    <string name="setup_tip">टैप करें → बोलें (असली लाइव वेव!) → अपने-आप कॉपी होगा → कहीं भी Paste करें।</string>
 
-    <!-- Live mic test card -->
-    <string name="live_test_title">लाइव माइक व AI टेस्ट (यहीं जाँचें!)</string>
-    <string name="btn_live_test_start">🎤 बोलकर टेस्ट करें</string>
-    <string name="btn_live_test_stop">⏹ रोकें और ट्रांसक्राइब करें</string>
-    <string name="btn_copy_result">कॉपी करें</string>
-    <string name="live_test_idle_hint">बटन दबाकर कुछ बोलें — बोलते समय नीचे असली ग्लोइंग वेव चलेगी और चुप होने पर शांत रहेगी।</string>
+    <!-- Dictation Hero Card -->
+    <string name="live_test_title">लाइव वॉइस डिक्टेशन</string>
+    <string name="btn_live_test_start">🎤 बोलना शुरू करें</string>
+    <string name="btn_live_test_stop">⏹ रोकें और लिखें</string>
+    <string name="btn_copy_result">कॉपी</string>
+    <string name="btn_share_result">शेयर</string>
+    <string name="btn_save_note">Note सेव</string>
+    <string name="live_test_idle_hint">बोलते समय नीचे असली लाइव वेव चलेगी और चुप होने पर शांत रहेगी। वीडियो चलता रहेगा!</string>
 
-    <!-- Voice history card -->
+    <!-- Notes tab -->
+    <string name="notes_title">वॉइस नोट्स (Notes)</string>
+    <string name="notes_search_hint">नोट्स में खोजें…</string>
+    <string name="btn_new_note">+ नया नोट</string>
+    <string name="notes_empty">अभी कोई नोट नहीं है। बोलकर लिखें और "Note सेव" दबाएँ या "+ नया नोट" बनाएँ!</string>
+
+    <!-- History tab -->
     <string name="history_card_title">हाल की आवाज़ें (History)</string>
-    <string name="history_empty">अभी कुछ रिकॉर्ड नहीं हुआ। फ़्लोटिंग माइक या लाइव टेस्ट से बोलें—यहाँ से 1-टैप में कॉपी करें!</string>
+    <string name="history_search_hint">History में खोजें…</string>
+    <string name="history_empty">अभी कुछ रिकॉर्ड नहीं हुआ। फ़्लोटिंग माइक या Dictate से बोलें — यहाँ सब सेव रहेगा!</string>
     <string name="btn_clear_history">सब हटाएँ</string>
     <string name="btn_copy_item">कॉपी</string>
 
+    <!-- Smart hub tab (Step 2 foundation; deep AI polish wiring in Step 3) -->
+    <string name="smart_title">स्मार्ट टूल्स (Local &amp; Free)</string>
+    <string name="smart_subtitle">ये सब सिर्फ़ आपके फ़ोन में सेव होते हैं — कोई लॉगिन या सब्सक्रिप्शन नहीं।</string>
+    <string name="smart_dict_title">Personal Dictionary</string>
+    <string name="smart_dict_hint">नाम या ख़ास शब्द जोड़ें (जैसे Pravej Ahmad, Sarvam AI)</string>
+    <string name="smart_btn_add">जोड़ें</string>
+    <string name="smart_snippets_title">Snippets (शॉर्टकट)</string>
+    <string name="smart_snippet_trigger_hint">ट्रिगर (जैसे my email)</string>
+    <string name="smart_snippet_replace_hint">पूरा टेक्स्ट (जैसे abc@gmail.com)</string>
+    <string name="smart_style_title">My Style (टोन)</string>
+    <string name="smart_style_note">स्टेप 3 में AI पॉलिश / फ़िलर सफ़ाई और इंजन प्रॉम्प्ट से पूरी तरह जुड़ जाएगा।</string>
+
+    <!-- Settings -->
     <string name="defaults_card_title">इंजन और भाषा</string>
-    <string name="engine_label">अभी सक्रिय इंजन (1-टैप में बदलें):</string>
+    <string name="engine_label">सक्रिय इंजन (1-टैप में बदलें):</string>
     <string name="language_label">भाषा / मोड:</string>
     <string name="switch_auto_fallback">इंटरनेट / लिमिट ख़त्म पर अपने-आप Offline चलें</string>
 
@@ -103,14 +133,20 @@
 
     <!-- Intro, About & Exit -->
     <string name="developer_credit">Developer: Pravej Ahmad</string>
+    <string name="intro_tagline">बिना वीडियो रोके बोलकर लिखें • Notes, History और Offline AI</string>
+    <string name="intro_free_badge">100% FREE • NO LOGIN • NO PAYWALL</string>
     <string name="intro_feature_1">1. आपका पुराना कीबोर्ड (Gboard/Samsung) वैसा ही रहेगा</string>
-    <string name="intro_feature_2">2. डार्क-ग्लास फ़्लोटिंग माइक + 9-बार असली ग्लोइंग लाइव वेव</string>
-    <string name="intro_feature_3">3. Offline (फ्री, अनलिमिटेड) + Groq / Sarvam / कोई भी AI</string>
+    <string name="intro_feature_2">2. डार्क/लाइट Brand Glass UI + असली ग्लोइंग लाइव वेव</string>
+    <string name="intro_feature_3">3. लोकल Notes, History, Dictionary और Snippets (प्राइवेट)</string>
+    <string name="intro_feature_4">4. Offline (अनलिमिटेड) + Groq / Sarvam / कोई भी AI</string>
     <string name="btn_intro_start">शुरू करें</string>
 
     <string name="about_card_title">ऐप के बारे में</string>
     <string name="about_version_dev">संस्करण 0.4.0 Release • Developer: Pravej Ahmad</string>
     <string name="btn_replay_intro">Intro दोबारा देखें</string>
+    <string name="btn_open_licenses">Open Source Licenses</string>
+    <string name="licenses_title">Open Source Licenses</string>
+    <string name="licenses_body">AI Voice Bubble\nDeveloper: Pravej Ahmad\n\nAdapted design tokens, local Notes/Dictionary/Snippets/Style architecture, and workflow concepts from:\n• openwhispr-mobile — MIT License, Copyright (c) 2026 Gizmo Labs Inc.\n\nRuntime libraries:\n• sherpa-onnx (k2-fsa) — Apache License 2.0\n• OkHttp &amp; Apache Commons Compress — Apache License 2.0\n\nNo account, no cloud sync, no ads, and no paywall.</string>
 
     <string name="exit_dialog_title">बाहर निकलें?</string>
     <string name="exit_dialog_msg">क्या आप AI Voice Bubble से बाहर निकलना चाहते हैं?</string>
@@ -118,5 +154,5 @@
     <string name="exit_no">नहीं</string>
 
     <string name="test_input_hint">यहाँ टैप करके Gboard + फ़्लोटिंग माइक (Paste) टेस्ट करें…</string>
-    <string name="privacy_note">Play Protect-Friendly: कोई AccessibilityService नहीं, कोई कीबोर्ड रिप्लेसमेंट नहीं। आपकी API Keys सिर्फ़ फ़ोन में रहती हैं।</string>
+    <string name="privacy_note">Play Protect-Friendly: कोई AccessibilityService नहीं, कोई कीबोर्ड रिप्लेसमेंट नहीं। आपकी API Keys, Notes और History सिर्फ़ फ़ोन में रहती हैं।</string>
 </resources>

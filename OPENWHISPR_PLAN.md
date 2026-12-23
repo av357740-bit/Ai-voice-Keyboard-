@@ -37,7 +37,7 @@
 
 ## 2. Five-Step Execution Checklist
 
-### स्टेप 1 — सेटअप व सफ़ाई (CURRENT)
+### स्टेप 1 — सेटअप व सफ़ाई (Done — CI #51357922785)
 - [x] Merge & inspect all 3 `openwhispr-mobile` zips in scratch workspace (never commit raw zips/bloat to repo)
 - [x] Complete paid / login / cloud / iOS-only audit and document architectural choice
 - [x] Add MIT attribution in `THIRD_PARTY_NOTICES.md` while keeping `Developer: Pravej Ahmad`
@@ -46,13 +46,13 @@
 - [x] Add JVM unit tests (`LocalDataHelpersTest.kt`)
 - [x] Bump version to `0.4.0` (`versionCode = 4`) and verify repo stays clean & Play Protect–safe
 
-### स्टेप 2 — मुख्य फ़्लो (Pending)
-- [ ] Login-free, paywall-free Onboarding / Intro flow with Brand Glass style
-- [ ] Tabbed main shell: `Dictate / Pill`, `Notes`, `History`, `Dictionary`, `Settings`
-- [ ] Notes CRUD UI (create from dictation, edit, search, copy, share, delete)
-- [ ] Enhanced History UI (search, 1-tap copy, save to Note, delete, clear all)
-- [ ] Live soundwave synced cleanly to real mic amplitude (calm when silent)
-- [ ] Open Source Licenses screen + Exit confirmation dialog + `Developer: Pravej Ahmad`
+### स्टेप 2 — मुख्य फ़्लो (CURRENT)
+- [x] Login-free, paywall-free Onboarding / Intro flow with Brand Glass style
+- [x] Tabbed main shell: `Dictate / Pill`, `Notes`, `History`, `Smart`, `Settings`
+- [x] Notes CRUD UI (create from dictation, edit, pin, search, copy, share, delete)
+- [x] Enhanced History UI (search, 1-tap copy, save to Note, delete, clear all)
+- [x] Live soundwave synced cleanly to real mic amplitude (calm when silent)
+- [x] Open Source Licenses dialog + Exit confirmation dialog + `Developer: Pravej Ahmad`
 
 ### स्टेप 3 — डिक्टेशन स्मार्टनेस (Pending)
 - [ ] Dictionary screen (add/remove/learn words, auto-feed into Groq/Sarvam/Custom prompt)
