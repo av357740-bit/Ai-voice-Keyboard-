@@ -86,10 +86,10 @@ class GroqSttEngine(
 
             try {
                 client.newCall(request).execute().use { response ->
-                    quotaTracker?.increment()
                     val bodyStr = response.body?.string().orEmpty()
                     when (response.code) {
                         in 200..299 -> {
+                            quotaTracker?.increment()
                             val text = try {
                                 JSONObject(bodyStr).optString("text", "").trim()
                             } catch (_: Throwable) {

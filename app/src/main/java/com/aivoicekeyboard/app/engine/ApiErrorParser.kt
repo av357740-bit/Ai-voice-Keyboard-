@@ -7,6 +7,12 @@ import org.json.JSONObject
  */
 object ApiErrorParser {
     fun extractMessage(httpCode: Int, rawBody: String): String {
+        val hint = when (httpCode) {
+            401, 403 -> " (API Key दोबारा जाँचें)"
+            402 -> " (क्रेडिट ख़त्म)"
+            429 -> " (थोड़ी देर बाद प्रयास करें या Offline चुनें)"
+            else -> ""
+        }
         val trimmed = rawBody.trim()
         if (trimmed.isNotEmpty()) {
             try {
@@ -14,16 +20,16 @@ object ApiErrorParser {
                 val errObj = json.optJSONObject("error")
                 if (errObj != null) {
                     val msg = errObj.optString("message", "").trim()
-                    if (msg.isNotEmpty()) return "HTTP $httpCode: $msg"
+                    if (msg.isNotEmpty()) return "HTTP $httpCode: $msg$hint"
                 }
                 val detail = json.optString("detail", "").trim()
-                if (detail.isNotEmpty()) return "HTTP $httpCode: $detail"
+                if (detail.isNotEmpty()) return "HTTP $httpCode: $detail$hint"
                 val message = json.optString("message", "").trim()
-                if (message.isNotEmpty()) return "HTTP $httpCode: $message"
+                if (message.isNotEmpty()) return "HTTP $httpCode: $message$hint"
             } catch (_: Throwable) {
-                return "HTTP $httpCode: ${trimmed.take(120)}"
+                return "HTTP $httpCode: ${trimmed.take(120)}$hint"
             }
         }
-        return "HTTP $httpCode"
+        return "HTTP $httpCode$hint"
     }
 }

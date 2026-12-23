@@ -227,6 +227,7 @@ class OfflineModelManager(context: Context) {
                             outFile.parentFile?.mkdirs()
                             FileOutputStream(outFile).use { fos ->
                                 while (true) {
+                                    coroutineContext.ensureActive()
                                     val len = tarIn.read(buffer)
                                     if (len <= 0) break
                                     fos.write(buffer, 0, len)

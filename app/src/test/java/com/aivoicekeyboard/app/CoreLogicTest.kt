@@ -69,5 +69,10 @@ class CoreLogicTest {
         // Test fallback when org.json is stubbed on plain JVM unit tests.
         val plain = ApiErrorParser.extractMessage(403, "Invalid API key")
         assertTrue(plain.contains("403"))
+        assertTrue(plain.contains("API Key"))
+
+        val rate = ApiErrorParser.extractMessage(429, "")
+        assertTrue(rate.contains("429"))
+        assertTrue(rate.contains("Offline"))
     }
 }

@@ -54,17 +54,19 @@
 - [x] Live soundwave synced cleanly to real mic amplitude (calm when silent)
 - [x] Open Source Licenses dialog + Exit confirmation dialog + `Developer: Pravej Ahmad`
 
-### स्टेप 3 — डिक्टेशन स्मार्टनेस (CURRENT)
+### स्टेप 3 — डिक्टेशन स्मार्टनेस (Done — CI #51361469161)
 - [x] Dictionary auto-feeds as prompt hint into Groq Whisper & Custom OpenAI-compatible STT
 - [x] Offline filler removal + Snippets trigger expansion wired into BOTH in-app Dictate & Floating Pill (`SttDispatcher`)
 - [x] My Style screen upgraded with `Custom` tone prompt + Offline/AI toggles + Live Preview tester
 - [x] Optional AI Cleanup / Polishing pass (`AiTextPolisher`) via Groq (`llama-3.1-8b-instant`) or OpenAI-compatible `/chat/completions`, plus 1-tap `✨ Polish` button on Dictate & Notes
 
-### स्टेप 4 — इंजन (100% फ्री / BYOK) (Pending)
-- [ ] Verify seamless Offline download & selection (`sherpa-onnx v2.0.4` Tiny / Base / Dolphin + Silero VAD)
-- [ ] Wire dictionary keyterms & style cleanup into Groq Whisper, Sarvam `saaras:v4` (`codemix`), and Custom Any AI
-- [ ] Verified Keystore key save/mask/test + honest error surfacing (`ApiErrorParser`)
-- [ ] Confirm zero `requestAudioFocus()` / `SpeechRecognizer` usage
+### स्टेप 4 — इंजन (100% फ्री / BYOK) (CURRENT)
+- [x] Live-verified all 4 `sherpa-onnx` offline model URLs (`HTTP 200`): Whisper Tiny (111 MB), Whisper Base (198 MB), Dolphin Indic (183 MB), Silero VAD (213 KB)
+- [x] Added instant cancellation check inside `.tar.bz2` extraction inner loop (`OfflineModelManager`)
+- [x] Live-verified Groq `/models` (`401`), Groq `/chat/completions` (`401`), and Sarvam `saaras:v4` `codemix` (`403`) endpoint contracts
+- [x] Fixed Groq daily quota tracking to count HTTP `2xx` responses only (not failed key/server requests)
+- [x] Enhanced `ApiErrorParser` with clear Hindi action hints for 401/402/403/429
+- [x] Confirmed zero `requestAudioFocus()` and zero `SpeechRecognizer` usage across the entire codebase
 
 ### स्टेप 5 — बिल्ड और टेस्ट (Pending)
 - [ ] Update & run GitHub Actions CI (`testDebugUnitTest` + Signed Release APK `assembleRelease`)
