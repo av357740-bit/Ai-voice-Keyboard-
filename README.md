@@ -65,7 +65,7 @@
 - [x] **स्टेप 3:** बिना Audio Focus वाला लगातार माइक + VAD + Idle Auto-OFF
 - [x] **स्टेप 4:** Offline + Groq + Sarvam `saaras:v4` इंजन + 1–2 क्लिक Key सेटअप + Auto-Fallback
 - [x] **स्टेप 5:** `TextPostProcessor`, Groq डेली काउंटर, Intro/Splash, फ्लोटिंग पॉपअप, लोगो, `Developer: Pravej Ahmad`, Exit डायलॉग
-- [ ] **स्टेप 6:** GitHub Actions ऑटो-बिल्ड (APK) वेरिफ़िकेशन (चल रहा है…)
+- [x] **स्टेप 6:** GitHub Actions ऑटो-बिल्ड (APK) वेरिफ़ाइड ✅ — [Run #51275838347](https://github.com/av357740-bit/Ai-voice-Keyboard-/actions/runs/51275838347) (`AI-Voice-Keyboard-APK`, 20.54 MB zip / 44 MB APK)
 
 ## मॉड्यूल स्ट्रक्चर
 - `app/src/main/java/com/aivoicekeyboard/app/ime/` — कस्टम कीबोर्ड सर्विस, `WaveformView`, `ImeTextBridge`

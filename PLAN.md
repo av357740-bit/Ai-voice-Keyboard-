@@ -11,7 +11,7 @@
 - [x] **कोई Dynamic Code Loading नहीं:** Offline मॉडल सिर्फ़ डेटा फ़ाइल (`.onnx`) होंगे, ऐप के प्राइवेट फ़ोल्डर (`filesDir`) में।
 - [x] **Clean Signing Config:** पब्लिक रेपो में कोई प्राइवेट की/पासवर्ड नहीं; CI में `KEYSTORE_*` secrets से एक जैसी (consistent) साइनिंग का सपोर्ट।
 - [x] **Clean App Identity (Step 2):** कस्टम adaptive icon, साफ़ ऐप नाम, clear privacy summary और साफ़ `AndroidManifest.xml` (`android:allowBackup="false"` ताकि API keys बैकअप में लीक न हों)।
-- [ ] **Play Protect Install Guide (Step 6):** README में साफ़ हिंदी गाइड कि अगर पहली बार Play Store से बाहर का APK होने पर *"Unrecognized app"* आए, तो सुरक्षित तरीके से *"More details → Install anyway"* कैसे करें।
+- [x] **Play Protect Install Guide (Step 6):** README में साफ़ हिंदी गाइड कि अगर पहली बार Play Store से बाहर का APK होने पर *"Unrecognized app"* आए, तो सुरक्षित तरीके से *"More details → Install anyway"* कैसे करें।
 
 ---
 
@@ -106,12 +106,14 @@
 
 ---
 
-## ⏳ स्टेप 6: GitHub Actions ऑटो-बिल्ड (APK), सेल्फ़-चेक और हैंडओवर
-- [ ] **6.1 CI Workflow (`.github/workflows/build-apk.yml`)**
-  - [ ] Push पर `scripts/fetch-deps.sh` चलाकर `sherpa-onnx-2.0.4.aar` लाना और Gradle APK बिल्ड करना
-  - [ ] Optional GitHub Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) से consistent Release साइनिंग
-  - [ ] APK को Actions Artifacts में अपलोड करना
-- [ ] **6.2 वेरिफ़िकेशन और डिबग लूप**
-  - [ ] CI बिल्ड logs से GREEN (`SUCCESS`) वेरिफ़ाई करना और कोई भी बिल्ड एरर ठीक करना
-- [ ] **6.3 सरल हिंदी यूज़र गाइड (`README.md`)**
-  - [ ] APK डाउनलोड लिंक, इंस्टॉलेशन, **Google Play Protect** गाइड, API Key 2-क्लिक गाइड और रियल-फ़ोन टेस्ट चेकलिस्ट
+## ✅ स्टेप 6: GitHub Actions ऑटो-बिल्ड (APK), सेल्फ़-चेक और हैंडओवर
+- [x] **6.1 CI Workflow (`.github/workflows/build-apk.yml`)**
+  - [x] Push पर `scripts/fetch-deps.sh` चलाकर `sherpa-onnx-2.0.4.aar` लाना और Gradle 8.10.2 APK बिल्ड करना (preinstalled Android SDK API 35)
+  - [x] Optional GitHub Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) से consistent Release साइनिंग
+  - [x] APK को Actions Artifacts में अपलोड करना (`AI-Voice-Keyboard-APK`, 30 दिन की वैलिडिटी)
+- [x] **6.2 वेरिफ़िकेशन और डिबग लूप**
+  - [x] Run #51274880968 (legacy SDK `tools` पैकेज) फिक्स किया गया
+  - [x] Run #51275101558 (6 छोटे Kotlin compile एरर) फिक्स किए गए
+  - [x] **Run #51275838347 — GREEN (`SUCCESS`) in 1m18s!** (`AI-Voice-Keyboard-debug.apk`: 44 MB extracted / 20.54 MB zip download)
+- [x] **6.3 सरल हिंदी यूज़र गाइड (`README.md`)**
+  - [x] APK डाउनलोड लिंक, इंस्टॉलेशन, **Google Play Protect** गाइड, API Key 2-क्लिक गाइड और रियल-फ़ोन टेस्ट चेकलिस्ट
