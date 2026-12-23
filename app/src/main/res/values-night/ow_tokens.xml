@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Adapted from openwhispr-mobile (MIT, Copyright (c) 2026 Gizmo Labs Inc.) -->
+    <!-- Dark theme design tokens -->
+    <color name="ow_surface_primary">#0F0F0F</color>
+    <color name="ow_surface_secondary">#1A1A1A</color>
+    <color name="ow_surface_tertiary">#262626</color>
+
+    <color name="ow_text_primary">#FFFFFF</color>
+    <color name="ow_text_secondary">#A3A3A3</color>
+    <color name="ow_text_tertiary">#868686</color>
+    <color name="ow_text_on_solid">#FFFFFF</color>
+
+    <color name="ow_border_default">#303030</color>
+    <color name="ow_border_hover">#3D3D3D</color>
+    <color name="ow_border_focus">#4577E9</color>
+
+    <color name="ow_brand_solid">#4577E9</color>
+    <color name="ow_brand_surface">#151C2A</color>
+    <color name="ow_brand_border">#233968</color>
+    <color name="ow_brand_text">#9CBEFF</color>
+    <color name="ow_brand_glass_start">#5588F0</color>
+    <color name="ow_brand_glass_end">#3466E2</color>
+
+    <color name="ow_accent_solid">#6C50E9</color>
+    <color name="ow_accent_text">#B4A8FF</color>
+
+    <color name="ow_green_solid">#049041</color>
+    <color name="ow_green_surface">#122015</color>
+    <color name="ow_green_border">#0E4721</color>
+    <color name="ow_green_text">#89D298</color>
+
+    <color name="ow_red_solid">#DE3B3D</color>
+    <color name="ow_red_surface">#281715</color>
+    <color name="ow_red_border">#612623</color>
+    <color name="ow_red_text">#FDA19A</color>
+
+    <color name="ow_amber_solid">#D97706</color>
+    <color name="ow_amber_surface">#271C0E</color>
+    <color name="ow_amber_border">#60390B</color>
+    <color name="ow_amber_text">#FBBF24</color>
+
+    <color name="ow_state_hover">#0FFFFFFF</color>
+    <color name="ow_state_scrim">#99000000</color>
+</resources>

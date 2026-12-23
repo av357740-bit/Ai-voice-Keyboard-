@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Adapted from openwhispr-mobile (MIT, Copyright (c) 2026 Gizmo Labs Inc.) -->
+    <!-- Light theme design tokens -->
+    <color name="ow_surface_primary">#FFFFFF</color>
+    <color name="ow_surface_secondary">#F7F7F7</color>
+    <color name="ow_surface_tertiary">#E6E6E6</color>
+
+    <color name="ow_text_primary">#000000</color>
+    <color name="ow_text_secondary">#656565</color>
+    <color name="ow_text_tertiary">#969393</color>
+    <color name="ow_text_on_solid">#FFFFFF</color>
+
+    <color name="ow_border_default">#E3E3E3</color>
+    <color name="ow_border_hover">#D4D4D4</color>
+    <color name="ow_border_focus">#4577E9</color>
+
+    <color name="ow_brand_solid">#4577E9</color>
+    <color name="ow_brand_surface">#F2F6FF</color>
+    <color name="ow_brand_border">#DAE5FD</color>
+    <color name="ow_brand_text">#2E58B1</color>
+    <color name="ow_brand_glass_start">#5588F0</color>
+    <color name="ow_brand_glass_end">#3466E2</color>
+
+    <color name="ow_accent_solid">#6C50E9</color>
+    <color name="ow_accent_text">#5236C9</color>
+
+    <color name="ow_green_solid">#049041</color>
+    <color name="ow_green_surface">#F0F9F2</color>
+    <color name="ow_green_border">#D5ECD9</color>
+    <color name="ow_green_text">#007132</color>
+
+    <color name="ow_red_solid">#DE3B3D</color>
+    <color name="ow_red_surface">#FFF3F2</color>
+    <color name="ow_red_border">#FCDDD9</color>
+    <color name="ow_red_text">#A12F2F</color>
+
+    <color name="ow_amber_solid">#D97706</color>
+    <color name="ow_amber_surface">#FFFBEB</color>
+    <color name="ow_amber_border">#FDE68A</color>
+    <color name="ow_amber_text">#92400E</color>
+
+    <color name="ow_state_hover">#0D000000</color>
+    <color name="ow_state_scrim">#99000000</color>
+
+    <!-- Spacing & radius tokens -->
+    <dimen name="ow_radius_sm">4dp</dimen>
+    <dimen name="ow_radius_md">6dp</dimen>
+    <dimen name="ow_radius_lg">8dp</dimen>
+    <dimen name="ow_radius_xl">16dp</dimen>
+    <dimen name="ow_radius_pill">999dp</dimen>
+    <dimen name="ow_space_xs">4dp</dimen>
+    <dimen name="ow_space_sm">8dp</dimen>
+    <dimen name="ow_space_md">12dp</dimen>
+    <dimen name="ow_space_lg">16dp</dimen>
+    <dimen name="ow_space_xl">24dp</dimen>
+</resources>
