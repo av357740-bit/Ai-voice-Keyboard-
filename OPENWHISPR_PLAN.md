@@ -46,7 +46,7 @@
 - [x] Add JVM unit tests (`LocalDataHelpersTest.kt`)
 - [x] Bump version to `0.4.0` (`versionCode = 4`) and verify repo stays clean & Play Protect–safe
 
-### स्टेप 2 — मुख्य फ़्लो (CURRENT)
+### स्टेप 2 — मुख्य फ़्लो (Done — CI #51359990084)
 - [x] Login-free, paywall-free Onboarding / Intro flow with Brand Glass style
 - [x] Tabbed main shell: `Dictate / Pill`, `Notes`, `History`, `Smart`, `Settings`
 - [x] Notes CRUD UI (create from dictation, edit, pin, search, copy, share, delete)
@@ -54,11 +54,11 @@
 - [x] Live soundwave synced cleanly to real mic amplitude (calm when silent)
 - [x] Open Source Licenses dialog + Exit confirmation dialog + `Developer: Pravej Ahmad`
 
-### स्टेप 3 — डिक्टेशन स्मार्टनेस (Pending)
-- [ ] Dictionary screen (add/remove/learn words, auto-feed into Groq/Sarvam/Custom prompt)
-- [ ] Snippets screen (`trigger` -> `replacement` CRUD + instant auto-expansion)
-- [ ] My Style screen (Clean / Formal / Casual / Bullets / Hinglish / Custom tone selector)
-- [ ] Optional AI Cleanup / Polishing pass via Groq or OpenAI-compatible `/chat/completions`
+### स्टेप 3 — डिक्टेशन स्मार्टनेस (CURRENT)
+- [x] Dictionary auto-feeds as prompt hint into Groq Whisper & Custom OpenAI-compatible STT
+- [x] Offline filler removal + Snippets trigger expansion wired into BOTH in-app Dictate & Floating Pill (`SttDispatcher`)
+- [x] My Style screen upgraded with `Custom` tone prompt + Offline/AI toggles + Live Preview tester
+- [x] Optional AI Cleanup / Polishing pass (`AiTextPolisher`) via Groq (`llama-3.1-8b-instant`) or OpenAI-compatible `/chat/completions`, plus 1-tap `✨ Polish` button on Dictate & Notes
 
 ### स्टेप 4 — इंजन (100% फ्री / BYOK) (Pending)
 - [ ] Verify seamless Offline download & selection (`sherpa-onnx v2.0.4` Tiny / Base / Dolphin + Silero VAD)

@@ -305,6 +305,24 @@ class MainActivity : AppCompatActivity() {
         binding.btnCopyLiveResult.setOnClickListener {
             if (lastLiveTranscript.isNotBlank()) copyText(lastLiveTranscript)
         }
+        binding.btnPolishLiveResult.setOnClickListener {
+            if (lastLiveTranscript.isBlank()) return@setOnClickListener
+            binding.btnPolishLiveResult.isEnabled = false
+            binding.tvLiveTestResult.text = "✨ Polish हो रहा है…"
+            activityScope.launch {
+                val res = sttDispatcher.polishText(lastLiveTranscript, forceAiPolish = true)
+                binding.btnPolishLiveResult.isEnabled = true
+                if (res.text.isNotBlank()) {
+                    lastLiveTranscript = res.text
+                }
+                val note = if (res.warningMessage != null) {
+                    "ℹ️ ${res.warningMessage}\n"
+                } else {
+                    "✨ ${res.providerLabel} (${styleStore.load().tone.label}):\n"
+                }
+                binding.tvLiveTestResult.text = "$note${lastLiveTranscript}"
+            }
+        }
         binding.btnShareLiveResult.setOnClickListener {
             if (lastLiveTranscript.isNotBlank()) shareText(lastLiveTranscript)
         }
@@ -545,23 +563,43 @@ class MainActivity : AppCompatActivity() {
             }
 
         if (existing != null) {
-            builder.setNeutralButton(if (existing.pinned) "Unpin" else "Pin / Delete") { _, _ ->
-                if (existing.pinned) {
-                    notesStore.update(existing.id, existing.title, existing.content, pinned = false)
-                    refreshNotesList()
-                } else {
-                    MaterialAlertDialogBuilder(this)
-                        .setTitle(existing.title)
-                        .setItems(arrayOf("📌 Pin करें", "🗑 डिलीट करें")) { _, which ->
-                            if (which == 0) {
-                                notesStore.update(existing.id, existing.title, existing.content, pinned = true)
-                            } else {
-                                notesStore.delete(existing.id)
+            builder.setNeutralButton("विकल्प…") { _, _ ->
+                val pinLabel = if (existing.pinned) "📌 Unpin करें" else "📌 Pin करें"
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(existing.title)
+                    .setItems(arrayOf("✨ AI Polish करें", pinLabel, "🗑 डिलीट करें")) { _, which ->
+                        when (which) {
+                            0 -> {
+                                Toast.makeText(this, "✨ Note Polish हो रहा है…", Toast.LENGTH_SHORT).show()
+                                activityScope.launch {
+                                    val res = sttDispatcher.polishText(existing.content, forceAiPolish = true)
+                                    notesStore.update(
+                                        id = existing.id,
+                                        title = existing.title,
+                                        content = existing.content,
+                                        enhancedContent = res.text
+                                    )
+                                    refreshNotesList()
+                                    val msg = res.warningMessage ?: "✨ ${res.providerLabel} से Polish हो गया!"
+                                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                                }
                             }
-                            refreshNotesList()
+                            1 -> {
+                                notesStore.update(
+                                    existing.id,
+                                    existing.title,
+                                    existing.content,
+                                    pinned = !existing.pinned
+                                )
+                                refreshNotesList()
+                            }
+                            2 -> {
+                                notesStore.delete(existing.id)
+                                refreshNotesList()
+                            }
                         }
-                        .show()
-                }
+                    }
+                    .show()
             }
         }
         builder.show()
@@ -678,6 +716,52 @@ class MainActivity : AppCompatActivity() {
         binding.chipToneCasual.setOnClickListener { setStyleTone(StyleTone.CASUAL) }
         binding.chipToneBullets.setOnClickListener { setStyleTone(StyleTone.BULLETS) }
         binding.chipToneHinglish.setOnClickListener { setStyleTone(StyleTone.HINGLISH) }
+        binding.chipToneCustom.setOnClickListener { setStyleTone(StyleTone.CUSTOM) }
+
+        val initialStyle = styleStore.load()
+        binding.etStyleCustomPrompt.setText(initialStyle.customInstruction)
+        binding.etStyleCustomPrompt.addTextChangedListener(simpleWatcher {
+            val current = styleStore.load()
+            val text = binding.etStyleCustomPrompt.text?.toString().orEmpty()
+            if (current.customInstruction != text) {
+                styleStore.save(current.copy(customInstruction = text))
+            }
+        })
+
+        binding.switchRemoveFillers.isChecked = initialStyle.removeFillers
+        binding.switchRemoveFillers.setOnCheckedChangeListener { _, checked ->
+            styleStore.save(styleStore.load().copy(removeFillers = checked))
+        }
+
+        binding.switchExpandSnippets.isChecked = initialStyle.expandSnippets
+        binding.switchExpandSnippets.setOnCheckedChangeListener { _, checked ->
+            styleStore.save(styleStore.load().copy(expandSnippets = checked))
+        }
+
+        binding.switchAiCleanup.isChecked = initialStyle.aiCleanupEnabled
+        binding.switchAiCleanup.setOnCheckedChangeListener { _, checked ->
+            styleStore.save(styleStore.load().copy(aiCleanupEnabled = checked))
+        }
+
+        binding.btnRunSmartPreview.setOnClickListener {
+            val sample = binding.etSmartPreviewInput.text?.toString().orEmpty().trim()
+            if (sample.isEmpty()) {
+                binding.tvSmartPreviewOutput.text = "पहले ऊपर कुछ उदाहरण टेक्स्ट लिखें"
+                return@setOnClickListener
+            }
+            binding.btnRunSmartPreview.isEnabled = false
+            binding.tvSmartPreviewOutput.text = "✨ टेस्ट चल रहा है…"
+            activityScope.launch {
+                val res = sttDispatcher.polishText(sample, forceAiPolish = styleStore.load().aiCleanupEnabled)
+                binding.btnRunSmartPreview.isEnabled = true
+                val header = if (res.warningMessage != null) {
+                    "ℹ️ ${res.warningMessage}"
+                } else {
+                    "✅ ${res.providerLabel} (${styleStore.load().tone.label})"
+                }
+                binding.tvSmartPreviewOutput.text = "$header:\n${res.text}"
+            }
+        }
     }
 
     private fun setStyleTone(tone: StyleTone) {
@@ -746,12 +830,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshStyleToneChips() {
-        val tone = styleStore.load().tone
+        val profile = styleStore.load()
+        val tone = profile.tone
         applyChip(binding.chipToneClean, tone == StyleTone.CLEAN)
         applyChip(binding.chipToneFormal, tone == StyleTone.FORMAL)
         applyChip(binding.chipToneCasual, tone == StyleTone.CASUAL)
         applyChip(binding.chipToneBullets, tone == StyleTone.BULLETS)
         applyChip(binding.chipToneHinglish, tone == StyleTone.HINGLISH)
+        applyChip(binding.chipToneCustom, tone == StyleTone.CUSTOM)
+        binding.etStyleCustomPrompt.visibility = if (tone == StyleTone.CUSTOM) View.VISIBLE else View.GONE
+        binding.switchRemoveFillers.isChecked = profile.removeFillers
+        binding.switchExpandSnippets.isChecked = profile.expandSnippets
+        binding.switchAiCleanup.isChecked = profile.aiCleanupEnabled
     }
 
     // ==================== TAB 5: SETTINGS & ENGINES ====================

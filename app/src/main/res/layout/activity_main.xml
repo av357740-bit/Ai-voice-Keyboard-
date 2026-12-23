@@ -157,28 +157,46 @@
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="38dp"
-                            android:layout_marginEnd="6dp"
+                            android:layout_marginEnd="4dp"
                             android:layout_weight="1"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="4dp"
                             android:text="@string/btn_copy_result"
-                            android:textSize="12sp" />
+                            android:textSize="11sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPolishLiveResult"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="4dp"
+                            android:text="@string/btn_polish_short"
+                            android:textSize="11sp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnShareLiveResult"
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="38dp"
-                            android:layout_marginEnd="6dp"
+                            android:layout_marginEnd="4dp"
                             android:layout_weight="1"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="4dp"
                             android:text="@string/btn_share_result"
-                            android:textSize="12sp" />
+                            android:textSize="11sp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSaveLiveToNote"
                             android:layout_width="0dp"
                             android:layout_height="38dp"
                             android:layout_weight="1"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="4dp"
                             android:text="@string/btn_save_note"
-                            android:textSize="12sp" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -686,12 +704,11 @@
                         android:orientation="vertical" />
                 </LinearLayout>
 
-                <!-- My Style Tone Preview Card -->
+                <!-- My Style & AI Polish Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:layout_marginBottom="16dp"
                     android:background="@drawable/bg_ow_card"
                     android:orientation="vertical"
                     android:padding="14dp">
@@ -738,13 +755,19 @@
                             android:id="@+id/chipToneCasual"
                             android:layout_width="0dp"
                             android:layout_height="32dp"
-                            android:layout_marginEnd="4dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_ow_chip"
                             android:gravity="center"
                             android:text="Casual"
                             android:textColor="@color/ow_text_primary"
                             android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="horizontal">
 
                         <TextView
                             android:id="@+id/chipToneBullets"
@@ -762,21 +785,127 @@
                             android:id="@+id/chipToneHinglish"
                             android:layout_width="0dp"
                             android:layout_height="32dp"
+                            android:layout_marginEnd="4dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_ow_chip"
                             android:gravity="center"
                             android:text="Hinglish"
                             android:textColor="@color/ow_text_primary"
-                            android:textSize="10sp" />
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:id="@+id/chipToneCustom"
+                            android:layout_width="0dp"
+                            android:layout_height="32dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_ow_chip"
+                            android:gravity="center"
+                            android:text="Custom"
+                            android:textColor="@color/ow_text_primary"
+                            android:textSize="11sp" />
                     </LinearLayout>
+
+                    <EditText
+                        android:id="@+id/etStyleCustomPrompt"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_ow_input"
+                        android:hint="@string/smart_custom_prompt_hint"
+                        android:importantForAutofill="no"
+                        android:inputType="textMultiLine|textCapSentences"
+                        android:minLines="2"
+                        android:padding="10dp"
+                        android:textColor="@color/ow_text_primary"
+                        android:textColorHint="@color/ow_text_tertiary"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchRemoveFillers"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:checked="true"
+                        android:text="@string/switch_remove_fillers"
+                        android:textColor="@color/ow_text_primary"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchExpandSnippets"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="@string/switch_expand_snippets"
+                        android:textColor="@color/ow_text_primary"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchAiCleanup"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:checked="false"
+                        android:text="@string/switch_ai_cleanup"
+                        android:textColor="@color/ow_text_primary"
+                        android:textSize="12sp" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="4dp"
                         android:text="@string/smart_style_note"
                         android:textColor="@color/ow_text_secondary"
                         android:textSize="11sp" />
+                </LinearLayout>
+
+                <!-- Live Smart / AI Polish Preview Card -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_ow_card"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/smart_preview_title"
+                        android:textColor="@color/ow_text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <EditText
+                        android:id="@+id/etSmartPreviewInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_ow_input"
+                        android:hint="@string/smart_preview_hint"
+                        android:importantForAutofill="no"
+                        android:inputType="textMultiLine|textCapSentences"
+                        android:minLines="2"
+                        android:padding="10dp"
+                        android:textColor="@color/ow_text_primary"
+                        android:textColorHint="@color/ow_text_tertiary"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnRunSmartPreview"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/btn_run_polish"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tvSmartPreviewOutput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textColor="@color/ow_text_primary"
+                        android:textSize="12sp" />
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>

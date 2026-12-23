@@ -32,6 +32,13 @@ class CustomOpenAiSttEngine(
         .build()
 
     override suspend fun transcribe(pcm: ShortArray, language: VoiceLanguage): SttResult =
+        transcribe(pcm, language, dictionaryHint = "")
+
+    suspend fun transcribe(
+        pcm: ShortArray,
+        language: VoiceLanguage,
+        dictionaryHint: String
+    ): SttResult =
         withContext(Dispatchers.IO) {
             val apiKey = KeystoreSecurePrefs.sanitizeKey(securePrefs.customApiKey)
             val baseUrl = securePrefs.customBaseUrl.trim().trimEnd('/')
@@ -49,6 +56,7 @@ class CustomOpenAiSttEngine(
 
             val endpoint = resolveEndpoint(baseUrl)
             val wavBytes = WavEncoder.encode(pcm)
+            val cleanHint = dictionaryHint.trim()
             val multipart = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
                 .addFormDataPart(
@@ -63,6 +71,9 @@ class CustomOpenAiSttEngine(
                         VoiceLanguage.HINDI -> addFormDataPart("language", "hi")
                         VoiceLanguage.ENGLISH -> addFormDataPart("language", "en")
                         VoiceLanguage.HINGLISH -> Unit
+                    }
+                    if (cleanHint.isNotEmpty() && !endpoint.endsWith("/stt")) {
+                        addFormDataPart("prompt", cleanHint)
                     }
                 }
                 .build()

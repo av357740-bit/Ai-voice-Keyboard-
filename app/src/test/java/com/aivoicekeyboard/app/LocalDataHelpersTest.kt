@@ -77,4 +77,29 @@ class LocalDataHelpersTest {
     fun removeSimpleFillersCleansStandaloneFillers() {
         assertEquals("I think this works.", LocalDataHelpers.removeSimpleFillers("Um I uh think hmm this works."))
     }
+
+    @Test
+    fun aiPolisherResolvesGroqAndCustomChatTargetsAndWrapsTranscript() {
+        val wrapped = com.aivoicekeyboard.app.engine.AiTextPolisher.wrapTranscript("  hello world  ")
+        assertEquals("<transcript>\nhello world\n</transcript>", wrapped)
+
+        val groqTarget = com.aivoicekeyboard.app.engine.AiTextPolisher.resolveChatTarget(
+            groqKey = "gsk_test",
+            customBaseUrl = "https://api.openai.com/v1",
+            customKey = "sk_test"
+        )
+        assertEquals("Groq AI", groqTarget?.label)
+        assertEquals(com.aivoicekeyboard.app.engine.AiTextPolisher.GROQ_CHAT_URL, groqTarget?.endpoint)
+
+        val customTarget = com.aivoicekeyboard.app.engine.AiTextPolisher.resolveChatTarget(
+            groqKey = "",
+            customBaseUrl = "https://api.openai.com/v1/audio/transcriptions",
+            customKey = "sk_test"
+        )
+        assertEquals("https://api.openai.com/v1/chat/completions", customTarget?.endpoint)
+        assertEquals("Custom AI", customTarget?.label)
+
+        val none = com.aivoicekeyboard.app.engine.AiTextPolisher.resolveChatTarget("", "", "")
+        assertEquals(null, none)
+    }
 }

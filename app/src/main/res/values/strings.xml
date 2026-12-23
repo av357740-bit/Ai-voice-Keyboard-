@@ -78,8 +78,17 @@
     <string name="smart_snippets_title">Snippets (शॉर्टकट)</string>
     <string name="smart_snippet_trigger_hint">ट्रिगर (जैसे my email)</string>
     <string name="smart_snippet_replace_hint">पूरा टेक्स्ट (जैसे abc@gmail.com)</string>
-    <string name="smart_style_title">My Style (टोन)</string>
-    <string name="smart_style_note">स्टेप 3 में AI पॉलिश / फ़िलर सफ़ाई और इंजन प्रॉम्प्ट से पूरी तरह जुड़ जाएगा।</string>
+    <string name="smart_style_title">My Style और AI Polish</string>
+    <string name="smart_style_note">सक्रिय: Dictionary शब्द Groq/Custom में भेजे जाते हैं, Snippets व फ़िलर सफ़ाई अपने-आप चलती है।</string>
+    <string name="smart_custom_prompt_hint">Custom निर्देश (जैसे: हमेशा छोटे वाक्यों में लिखें…)</string>
+    <string name="switch_remove_fillers">फ़िलर शब्द हटाएँ (um, uh, hmm — Offline)</string>
+    <string name="switch_expand_snippets">Snippets ऑटो-एक्सपैंड करें (Offline)</string>
+    <string name="switch_ai_cleanup">बोलने के बाद AI Polish ऑटो चलाएँ (Groq / Any AI)</string>
+    <string name="smart_preview_title">✨ लाइव Smart / AI Polish टेस्ट</string>
+    <string name="smart_preview_hint">उदाहरण लिखें (जैसे: Um send to my email uh ok)</string>
+    <string name="btn_run_polish">✨ Polish टेस्ट करें</string>
+    <string name="btn_polish_short">✨ Polish</string>
+    <string name="btn_clear_small">सब हटाएँ</string>
 
     <!-- Settings -->
     <string name="defaults_card_title">इंजन और भाषा</string>

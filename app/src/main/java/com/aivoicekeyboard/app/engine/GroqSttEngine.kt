@@ -32,6 +32,13 @@ class GroqSttEngine(
         .build()
 
     override suspend fun transcribe(pcm: ShortArray, language: VoiceLanguage): SttResult =
+        transcribe(pcm, language, dictionaryHint = "")
+
+    suspend fun transcribe(
+        pcm: ShortArray,
+        language: VoiceLanguage,
+        dictionaryHint: String
+    ): SttResult =
         withContext(Dispatchers.IO) {
             val apiKey = KeystoreSecurePrefs.sanitizeKey(securePrefs.groqApiKey)
             if (apiKey.isBlank()) {
@@ -39,6 +46,7 @@ class GroqSttEngine(
             }
 
             val wavBytes = WavEncoder.encode(pcm)
+            val cleanHint = dictionaryHint.trim()
             val multipart = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
                 .addFormDataPart(
@@ -50,10 +58,21 @@ class GroqSttEngine(
                 .addFormDataPart("response_format", "json")
                 .apply {
                     when (language) {
-                        VoiceLanguage.HINDI -> addFormDataPart("language", "hi")
-                        VoiceLanguage.ENGLISH -> addFormDataPart("language", "en")
+                        VoiceLanguage.HINDI -> {
+                            addFormDataPart("language", "hi")
+                            if (cleanHint.isNotEmpty()) addFormDataPart("prompt", cleanHint)
+                        }
+                        VoiceLanguage.ENGLISH -> {
+                            addFormDataPart("language", "en")
+                            if (cleanHint.isNotEmpty()) addFormDataPart("prompt", cleanHint)
+                        }
                         VoiceLanguage.HINGLISH -> {
-                            addFormDataPart("prompt", "Hindi and English mixed conversation (Hinglish).")
+                            val combined = if (cleanHint.isNotEmpty()) {
+                                "Hindi and English mixed conversation (Hinglish). Terms: $cleanHint"
+                            } else {
+                                "Hindi and English mixed conversation (Hinglish)."
+                            }
+                            addFormDataPart("prompt", combined)
                         }
                     }
                 }
