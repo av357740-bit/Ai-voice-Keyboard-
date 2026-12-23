@@ -3,7 +3,8 @@ package com.aivoicekeyboard.app.settings
 enum class SttEngine(val id: String, val label: String) {
     OFFLINE("offline", "Offline"),
     GROQ("groq", "Groq"),
-    SARVAM("sarvam", "Sarvam");
+    SARVAM("sarvam", "Sarvam"),
+    CUSTOM("custom", "Custom AI");
 
     companion object {
         fun fromId(id: String?): SttEngine =

@@ -7,7 +7,7 @@ import com.aivoicekeyboard.app.settings.SttEngine
 import com.aivoicekeyboard.app.settings.VoiceLanguage
 
 /**
- * Routes speech chunks to Offline (sherpa-onnx), Groq Whisper, or Sarvam saaras:v4,
+ * Routes speech chunks to Offline (sherpa-onnx), Groq Whisper, Sarvam saaras:v4, or Custom AI,
  * and automatically falls back to Offline on network drops, missing keys, or 429/credit limits.
  */
 class SttDispatcher(
@@ -20,6 +20,7 @@ class SttDispatcher(
     val offlineEngine = SherpaOfflineEngine(modelManager, securePrefs)
     val groqEngine = GroqSttEngine(securePrefs, quotaTracker)
     val sarvamEngine = SarvamSttEngine(securePrefs)
+    val customEngine = CustomOpenAiSttEngine(securePrefs)
 
     suspend fun transcribeWithFallback(
         pcm: ShortArray,
@@ -30,6 +31,7 @@ class SttDispatcher(
             SttEngine.OFFLINE -> offlineEngine.transcribe(pcm, language)
             SttEngine.GROQ -> groqEngine.transcribe(pcm, language)
             SttEngine.SARVAM -> sarvamEngine.transcribe(pcm, language)
+            SttEngine.CUSTOM -> customEngine.transcribe(pcm, language)
         }
 
         if (primaryResult is SttResult.Success) {

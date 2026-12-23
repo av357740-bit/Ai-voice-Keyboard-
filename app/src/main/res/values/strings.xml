@@ -1,50 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AI Voice Keyboard</string>
-    <string name="ime_name">AI Voice Keyboard</string>
-    <string name="subtype_en_us">English (US) + Voice</string>
-    <string name="subtype_hi_in">Hindi / Hinglish + Voice</string>
+    <string name="app_name">AI Voice Bubble</string>
+    <string name="accessibility_service_description">आपके डिफ़ॉल्ट कीबोर्ड (Gboard/Samsung) के खुलते ही स्क्रीन पर फ़्लोटिंग माइक दिखाता है और आपकी बोली हुई आवाज़ को टेक्स्ट बॉक्स में लिखता है। पासवर्ड फ़ील्ड को कभी नहीं पढ़ता या छूता।</string>
 
-    <!-- Voice strip -->
+    <!-- Voice status -->
     <string name="status_idle">Ready</string>
     <string name="status_listening">Listening…</string>
     <string name="status_processing">Processing…</string>
     <string name="status_paused">Paused</string>
-    <string name="status_offline_ready">Offline Ready</string>
-    <string name="status_error">Mic Error</string>
+    <string name="status_error">Error</string>
 
     <string name="engine_offline">Offline</string>
     <string name="engine_groq">Groq</string>
     <string name="engine_sarvam">Sarvam</string>
+    <string name="engine_custom">Any AI</string>
 
     <string name="lang_hindi">हिंदी</string>
     <string name="lang_english">English</string>
     <string name="lang_hinglish">Hinglish</string>
 
     <string name="cd_mic_toggle">Toggle voice typing microphone</string>
-    <string name="cd_undo">Undo last text</string>
-    <string name="cd_settings">Open AI Voice Keyboard settings</string>
-    <string name="cd_shift">Shift</string>
-    <string name="cd_backspace">Backspace</string>
-    <string name="cd_globe">Switch keyboard</string>
-    <string name="cd_enter">Enter</string>
-
+    <string name="cd_close_popup">Close voice bubble</string>
     <string name="mic_permission_needed">कृपया ऐप खोलकर Mic अनुमति दें</string>
-    <string name="step3_audio_hint">माइक तैयार (ऑडियो इंजन स्टेप 3 में जुड़ेगा)</string>
+    <string name="notif_channel_name">AI Voice Mic</string>
+    <string name="notif_listening_active">AI Voice सुन रहा है…</string>
 
     <!-- Main activity -->
-    <string name="main_subtitle">वीडियो रोके बिना लगातार बोलकर टाइप करें</string>
-    <string name="setup_card_title">त्वरित सेटअप</string>
+    <string name="main_subtitle">आपका कीबोर्ड वैसा ही रहेगा — बस बोलकर टाइप करने वाला फ़्लोटिंग माइक जुड़ेगा</string>
+    <string name="setup_card_title">त्वरित सेटअप (कोई नया कीबोर्ड नहीं!)</string>
     <string name="btn_grant_mic">1. Mic अनुमति दें</string>
     <string name="btn_mic_granted">✓ Mic अनुमति मिल गई</string>
-    <string name="btn_enable_keyboard">2. Keyboard चालू करें</string>
-    <string name="btn_keyboard_enabled">✓ Keyboard चालू है</string>
-    <string name="btn_select_keyboard">3. AI Voice Keyboard चुनें</string>
-    <string name="btn_keyboard_selected">✓ AI Voice Keyboard चुना हुआ है</string>
-    <string name="defaults_card_title">डिफ़ॉल्ट सेटिंग्स</string>
-    <string name="engine_label">इंजन (कीबोर्ड से भी 1-टैप में बदलें):</string>
+    <string name="btn_enable_overlay">2. फ़्लोटिंग माइक (Accessibility) चालू करें</string>
+    <string name="btn_overlay_enabled">✓ फ़्लोटिंग माइक सक्रिय है</string>
+    <string name="btn_open_app_info">Android 13+: Allow Restricted Settings खोलें</string>
+    <string name="restricted_settings_hint">Android 13/14/15 में अगर Accessibility बटन धूसर (gray) हो: App Info → ऊपर ⋮ मेनू → \"Allow restricted settings\" दबाएँ, फिर वापस आकर चालू करें। (बिल्कुल Wispr Flow की तरह!)</string>
+
+    <string name="switch_overlay_enabled">फ़्लोटिंग माइक बबल दिखाएँ</string>
+    <string name="switch_only_with_kb">सिर्फ़ कीबोर्ड खुलने पर दिखाएँ (ऑटो Show/Hide)</string>
+    <string name="switch_auto_stop_hide">बबल छिपने पर माइक बंद करें</string>
+
+    <!-- Live mic test card -->
+    <string name="live_test_title">लाइव माइक व AI टेस्ट (यहीं जाँचें!)</string>
+    <string name="btn_live_test_start">🎤 बोलकर टेस्ट करें</string>
+    <string name="btn_live_test_stop">⏹ रोकें और ट्रांसक्राइब करें</string>
+    <string name="live_test_idle_hint">बटन दबाकर कुछ बोलें — बोलते समय नीचे असली वेव चलेगी और चुप होने पर शांत रहेगी।</string>
+
+    <string name="defaults_card_title">इंजन और भाषा</string>
+    <string name="engine_label">अभी सक्रिय इंजन (1-टैप में बदलें):</string>
     <string name="language_label">भाषा / मोड:</string>
-    <string name="next_steps_note">नीचे Offline मॉडल 1-क्लिक में डाउनलोड करें, या ऑप्शनल Groq / Sarvam API Key जोड़ें।</string>
+    <string name="switch_auto_fallback">इंटरनेट / लिमिट ख़त्म पर अपने-आप Offline चलें</string>
+
     <string name="offline_card_title">Offline इंजन (100% फ्री, अनलिमिटेड)</string>
     <string name="model_whisper_tiny">Tiny (111 MB)</string>
     <string name="model_whisper_base">Base (198 MB)</string>
@@ -59,21 +64,25 @@
     <string name="groq_model_turbo">Turbo</string>
     <string name="groq_model_large">Large v3</string>
     <string name="sarvam_card_title">Sarvam AI saaras:v4 (हिंदी/Hinglish बेस्ट)</string>
+    <string name="custom_card_title">Any AI (OpenAI-Compatible Custom API)</string>
+    <string name="custom_base_url_hint">Base URL (जैसे https://api.openai.com/v1)</string>
+    <string name="custom_model_hint">Model (जैसे whisper-1)</string>
     <string name="api_key_hint">API Key यहाँ पेस्ट करें…</string>
     <string name="btn_get_key">Key पाएँ</string>
     <string name="btn_paste_key">Paste</string>
     <string name="btn_test_save">Test &amp; Save</string>
     <string name="btn_clear_key">Clear</string>
-    <string name="switch_auto_fallback">इंटरनेट / लिमिट ख़त्म पर अपने-आप Offline चलें</string>
-    <string name="key_saved_masked">✓ सेव है (Encrypted)</string>
     <string name="key_not_set">कोई Key सेव नहीं (ऑप्शनल)</string>
+    <string name="key_saved_fmt">✓ सेव है: %1$s</string>
+    <string name="key_save_failed">⚠️ Key सेव नहीं हो पाई — कृपया दोबारा प्रयास करें</string>
 
     <string name="voice_controls_title">माइक और ऑटो-ऑफ़ कंट्रोल</string>
     <string name="idle_timeout_label">सन्नाटे के बाद ऑटो-ऑफ़ टाइमर:</string>
     <string name="noise_gate_label">Noise Gate (शोर / स्पीकर आवाज़ रोकें):</string>
     <string name="pause_speed_label">रुकने के कितनी देर बाद लिखे:</string>
-    <string name="switch_auto_stop_close">कीबोर्ड बंद होने पर माइक बंद करें</string>
-    <string name="speaker_echo_tip">टिप: अगर वीडियो फ़ोन के स्पीकर पर चल रहा है, तो ईयरफ़ोन में सबसे साफ़ काम करेगा (वरना Noise Gate को High रखें)।</string>
+    <string name="switch_smart_merge">Groq लिमिट बचाएँ (छोटे पॉज़ जोड़कर भेजें)</string>
+    <string name="groq_usage_fmt">आज इस्तेमाल: %1$d / %2$d req (UTC रीसेट)</string>
+    <string name="speaker_echo_tip">टिप: वीडियो स्पीकर पर हो तो ईयरफ़ोन बेस्ट हैं (वरना Noise Gate = High रखें)।</string>
     <string name="timeout_5m">5m</string>
     <string name="timeout_10m">10m</string>
     <string name="timeout_20m">20m</string>
@@ -85,38 +94,22 @@
     <string name="pause_normal">Normal</string>
     <string name="pause_slow">Slow</string>
 
-    <!-- Step 5: Intro, Floating Popup, Developer Credit & Exit Dialog -->
+    <!-- Intro, About & Exit -->
     <string name="developer_credit">Developer: Pravej Ahmad</string>
-    <string name="intro_feature_1">1. वीडियो रोके बिना लगातार बोलकर टाइप करें</string>
-    <string name="intro_feature_2">2. Offline (100% फ्री, अनलिमिटेड) + Groq / Sarvam</string>
-    <string name="intro_feature_3">3. कहीं भी कीबोर्ड या फ्लोटिंग माइक पॉपअप से लिखें</string>
+    <string name="intro_feature_1">1. आपका पुराना कीबोर्ड (Gboard/Samsung) वैसा ही रहेगा</string>
+    <string name="intro_feature_2">2. कीबोर्ड खुलते ही फ़्लोटिंग माइक और असली लाइव वेव दिखेगी</string>
+    <string name="intro_feature_3">3. Offline (फ्री, अनलिमिटेड) + Groq / Sarvam / कोई भी AI</string>
     <string name="btn_intro_start">शुरू करें</string>
 
-    <string name="popup_card_title">फ्लोटिंग माइक पॉपअप (कहीं भी बोलें)</string>
-    <string name="popup_card_desc">छोटा बबल स्क्रीन पर कहीं भी दिखेगा—टैप करें, माइक दबाएँ और बोलकर लिखें (कीबोर्ड के अलावा ऑप्शनल सुविधा)।</string>
-    <string name="popup_permission_hint">नोट: पॉपअप के लिए Overlay अनुमति चाहिए। (Play Store से बाहर के APK में Overlay होने पर कभी-कभी Play Protect अतिरिक्त चेतावनी दिखा सकता है—पर मुख्य कीबोर्ड इसके बिना भी हर जगह काम करता है।)</string>
-    <string name="btn_popup_grant">पॉपअप अनुमति दें</string>
-    <string name="btn_popup_start">पॉपअप चालू करें</string>
-    <string name="btn_popup_stop">पॉपअप बंद करें</string>
-    <string name="overlay_permission_needed">कृपया पहले पॉपअप (Display over apps) अनुमति दें</string>
-    <string name="cd_close_popup">Close floating popup</string>
-    <string name="float_tap_to_speak">बोलने के लिए दबाएँ</string>
-    <string name="notif_channel_name">Floating Voice Mic</string>
-    <string name="notif_popup_active">फ्लोटिंग माइक पॉपअप सक्रिय है</string>
-    <string name="btn_stop_popup">बंद करें</string>
-
-    <string name="switch_smart_merge">Groq लिमिट बचाएँ (छोटे पॉज़ जोड़कर भेजें)</string>
-    <string name="groq_usage_fmt">आज इस्तेमाल: %1$d / %2$d req (UTC रीसेट)</string>
-
     <string name="about_card_title">ऐप के बारे में</string>
-    <string name="about_version_dev">संस्करण 0.1.0 • Developer: Pravej Ahmad</string>
+    <string name="about_version_dev">संस्करण 0.2.0 • Developer: Pravej Ahmad</string>
     <string name="btn_replay_intro">Intro दोबारा देखें</string>
 
     <string name="exit_dialog_title">बाहर निकलें?</string>
-    <string name="exit_dialog_msg">क्या आप AI Voice Keyboard से बाहर निकलना चाहते हैं?</string>
+    <string name="exit_dialog_msg">क्या आप AI Voice Bubble से बाहर निकलना चाहते हैं?</string>
     <string name="exit_yes">हाँ, बाहर जाएँ</string>
     <string name="exit_no">नहीं</string>
 
-    <string name="test_input_hint">यहाँ टैप करके अपना कीबोर्ड टेस्ट करें…</string>
-    <string name="privacy_note">निजता सुरक्षित: यह ऐप केवल ज़रूरी अनुमतियाँ लेता है। API Keys सिर्फ़ आपके फ़ोन में Encrypted रहती हैं।</string>
+    <string name="test_input_hint">यहाँ टैप करें — कीबोर्ड के साथ फ़्लोटिंग माइक टेस्ट करें…</string>
+    <string name="privacy_note">निजता सुरक्षित: पासवर्ड फ़ील्ड कभी नहीं पढ़े जाते। आपकी API Keys सिर्फ़ फ़ोन में रहती हैं।</string>
 </resources>

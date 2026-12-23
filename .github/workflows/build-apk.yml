@@ -62,6 +62,9 @@ jobs:
             echo "No release keystore secrets found; building installable Debug APK."
           fi
 
+      - name: Run Unit Tests
+        run: gradle --no-daemon testDebugUnitTest
+
       - name: Build Debug APK
         run: gradle --no-daemon assembleDebug
 
@@ -72,15 +75,15 @@ jobs:
       - name: Show APK details
         run: |
           mkdir -p dist-apk
-          cp app/build/outputs/apk/debug/app-debug.apk dist-apk/AI-Voice-Keyboard-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist-apk/AI-Voice-Bubble-v0.2.0-debug.apk
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            cp app/build/outputs/apk/release/app-release.apk dist-apk/AI-Voice-Keyboard-release.apk
+            cp app/build/outputs/apk/release/app-release.apk dist-apk/AI-Voice-Bubble-v0.2.0-release.apk
           fi
           ls -lh dist-apk/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Voice-Keyboard-APK
+          name: AI-Voice-Bubble-APK
           path: dist-apk/*.apk
           retention-days: 30

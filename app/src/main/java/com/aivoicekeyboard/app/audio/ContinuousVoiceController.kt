@@ -5,7 +5,6 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import com.aivoicekeyboard.app.ime.AiVoiceImeService
 import com.aivoicekeyboard.app.settings.MicUiState
 import com.aivoicekeyboard.app.settings.SttEngine
 import com.aivoicekeyboard.app.settings.UiPrefs
@@ -15,14 +14,12 @@ import kotlin.math.min
 /**
  * Coordinates continuous no-AudioFocus voice capture, pre-roll ring buffering,
  * VAD utterance chunking, Smart Idle Auto-OFF timer, and permission-less call pause.
- *
- * Step 4 attaches the STT engine dispatcher to [onUtteranceReady].
  */
 class ContinuousVoiceController(
     context: Context,
     private val uiPrefs: UiPrefs,
     private val callbacks: Callbacks
-) : AiVoiceImeService.VoiceSessionHook {
+) {
 
     interface Callbacks {
         fun onMicStateChanged(state: MicUiState, message: String? = null)
@@ -121,7 +118,7 @@ class ContinuousVoiceController(
         }
     }
 
-    override fun onStartListening(engine: SttEngine, language: VoiceLanguage) {
+    fun onStartListening(engine: SttEngine, language: VoiceLanguage) {
         currentEngine = engine
         currentLanguage = language
         energyVad.updateNoiseGate(uiPrefs.noiseGate)
@@ -145,11 +142,11 @@ class ContinuousVoiceController(
         mainHandler.postDelayed(callMonitorRunnable, MONITOR_INTERVAL_MS)
     }
 
-    override fun onStopListening() {
+    fun onStopListening() {
         stopInternal(autoOff = false)
     }
 
-    override fun onConfigChanged(engine: SttEngine, language: VoiceLanguage) {
+    fun onConfigChanged(engine: SttEngine, language: VoiceLanguage) {
         currentEngine = engine
         currentLanguage = language
         energyVad.updateNoiseGate(uiPrefs.noiseGate)

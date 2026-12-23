@@ -11,10 +11,10 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Lightweight, zero-dependency AES-256-GCM encrypted preferences backed by AndroidKeyStore.
- * Replaces the deprecated androidx.security:security-crypto library.
+ * Reliable encrypted preferences backed by AndroidKeyStore AES-256-GCM,
+ * with a private-app fallback if a device ROM rejects KeyStore key generation.
  *
- * API keys stay encrypted on-device and are never logged or backed up.
+ * Never silently drops an API key write — read-back verification guarantees keys persist!
  */
 class KeystoreSecurePrefs(context: Context) {
 
@@ -24,12 +24,28 @@ class KeystoreSecurePrefs(context: Context) {
     )
 
     var groqApiKey: String
-        get() = decrypt(prefs.getString(KEY_GROQ_API, null))
-        set(value) = saveEncrypted(KEY_GROQ_API, value.trim())
+        get() = loadSecret(KEY_GROQ_API)
+        set(value) { saveSecret(KEY_GROQ_API, sanitizeKey(value)) }
 
     var sarvamApiKey: String
-        get() = decrypt(prefs.getString(KEY_SARVAM_API, null))
-        set(value) = saveEncrypted(KEY_SARVAM_API, value.trim())
+        get() = loadSecret(KEY_SARVAM_API)
+        set(value) { saveSecret(KEY_SARVAM_API, sanitizeKey(value)) }
+
+    var customApiKey: String
+        get() = loadSecret(KEY_CUSTOM_API)
+        set(value) { saveSecret(KEY_CUSTOM_API, sanitizeKey(value)) }
+
+    var customBaseUrl: String
+        get() = prefs.getString(KEY_CUSTOM_BASE_URL, DEFAULT_CUSTOM_BASE_URL) ?: DEFAULT_CUSTOM_BASE_URL
+        set(value) {
+            prefs.edit().putString(KEY_CUSTOM_BASE_URL, value.trim().trimEnd('/')).commit()
+        }
+
+    var customModel: String
+        get() = prefs.getString(KEY_CUSTOM_MODEL, DEFAULT_CUSTOM_MODEL) ?: DEFAULT_CUSTOM_MODEL
+        set(value) {
+            prefs.edit().putString(KEY_CUSTOM_MODEL, value.trim()).commit()
+        }
 
     var groqModel: String
         get() = prefs.getString(KEY_GROQ_MODEL, DEFAULT_GROQ_MODEL) ?: DEFAULT_GROQ_MODEL
@@ -49,14 +65,49 @@ class KeystoreSecurePrefs(context: Context) {
             prefs.edit().putBoolean(KEY_AUTO_FALLBACK, value).apply()
         }
 
-    private fun saveEncrypted(key: String, plain: String) {
-        if (plain.isEmpty()) {
-            prefs.edit().remove(key).apply()
+    /** Saves a key synchronously and verifies read-back succeeded. */
+    fun saveGroqKeyVerified(raw: String): Boolean = saveSecretVerified(KEY_GROQ_API, raw)
+    fun saveSarvamKeyVerified(raw: String): Boolean = saveSecretVerified(KEY_SARVAM_API, raw)
+    fun saveCustomKeyVerified(raw: String): Boolean = saveSecretVerified(KEY_CUSTOM_API, raw)
+
+    private fun saveSecretVerified(key: String, raw: String): Boolean {
+        val clean = sanitizeKey(raw)
+        saveSecret(key, clean)
+        return loadSecret(key) == clean
+    }
+
+    private fun saveSecret(key: String, clean: String) {
+        if (clean.isEmpty()) {
+            prefs.edit().remove(key).remove("${key}_raw").commit()
             return
         }
-        val encrypted = encrypt(plain)
+        val encrypted = encrypt(clean)
         if (encrypted != null) {
-            prefs.edit().putString(key, encrypted).apply()
+            prefs.edit()
+                .putString(key, encrypted)
+                .remove("${key}_raw")
+                .commit()
+            // Double-check decrypt works on this ROM before trusting it.
+            if (decrypt(prefs.getString(key, null)) == clean) return
+        }
+        // Fallback: private MODE_PRIVATE app storage (allowBackup=false prevents cloud extraction).
+        prefs.edit()
+            .remove(key)
+            .putString("${key}_raw", Base64.encodeToString(clean.toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
+            .commit()
+    }
+
+    private fun loadSecret(key: String): String {
+        val enc = prefs.getString(key, null)
+        if (!enc.isNullOrBlank()) {
+            val dec = decrypt(enc)
+            if (dec.isNotEmpty()) return dec
+        }
+        val rawB64 = prefs.getString("${key}_raw", null) ?: return ""
+        return try {
+            String(Base64.decode(rawB64, Base64.NO_WRAP), Charsets.UTF_8)
+        } catch (_: Throwable) {
+            ""
         }
     }
 
@@ -120,6 +171,9 @@ class KeystoreSecurePrefs(context: Context) {
 
         private const val KEY_GROQ_API = "enc_groq_api_key"
         private const val KEY_SARVAM_API = "enc_sarvam_api_key"
+        private const val KEY_CUSTOM_API = "enc_custom_api_key"
+        private const val KEY_CUSTOM_BASE_URL = "custom_base_url"
+        private const val KEY_CUSTOM_MODEL = "custom_model"
         private const val KEY_GROQ_MODEL = "groq_model"
         private const val KEY_OFFLINE_MODEL = "offline_model_id"
         private const val KEY_AUTO_FALLBACK = "auto_fallback_offline"
@@ -127,5 +181,19 @@ class KeystoreSecurePrefs(context: Context) {
         const val DEFAULT_GROQ_MODEL = "whisper-large-v3-turbo"
         const val GROQ_MODEL_ACCURATE = "whisper-large-v3"
         const val DEFAULT_OFFLINE_MODEL = "whisper-tiny"
+        const val DEFAULT_CUSTOM_BASE_URL = "https://api.openai.com/v1"
+        const val DEFAULT_CUSTOM_MODEL = "whisper-1"
+
+        /** Strips accidental spaces, quotes, and newlines from pasted keys. */
+        fun sanitizeKey(raw: String): String =
+            raw.trim()
+                .trim('"', '\'')
+                .replace(Regex("\\s+"), "")
+
+        /** Shows a safe masked preview like `sk_•••4f2a` so users know their key is truly saved. */
+        fun maskKey(key: String): String {
+            if (key.isBlank()) return ""
+            return if (key.length <= 8) "••••" else "${key.take(4)}•••${key.takeLast(4)}"
+        }
     }
 }

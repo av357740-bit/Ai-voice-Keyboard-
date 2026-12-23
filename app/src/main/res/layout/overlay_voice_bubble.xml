@@ -5,30 +5,30 @@
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
-    <!-- Collapsed draggable bubble -->
+    <!-- Collapsed Wispr Flow-style draggable mic bubble -->
     <FrameLayout
         android:id="@+id/bubbleCollapsed"
         android:layout_width="54dp"
         android:layout_height="54dp"
         android:background="@drawable/bg_floating_bubble"
-        android:elevation="8dp">
+        android:elevation="10dp">
 
         <ImageView
             android:id="@+id/ivBubbleMic"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
             android:layout_gravity="center"
             android:contentDescription="@string/cd_mic_toggle"
             android:src="@drawable/ic_mic" />
     </FrameLayout>
 
-    <!-- Expanded popup panel (shown when bubble is tapped) -->
+    <!-- Expanded active listening pill with REAL live soundwave bars -->
     <LinearLayout
         android:id="@+id/panelExpanded"
         android:layout_width="wrap_content"
-        android:layout_height="54dp"
+        android:layout_height="52dp"
         android:background="@drawable/bg_floating_panel"
-        android:elevation="10dp"
+        android:elevation="12dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="6dp"
@@ -37,46 +37,41 @@
 
         <ImageButton
             android:id="@+id/btnFloatMic"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
-            android:background="@drawable/bg_mic_idle"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_mic_active"
             android:contentDescription="@string/cd_mic_toggle"
-            android:padding="9dp"
+            android:padding="8dp"
             android:scaleType="centerInside"
-            android:src="@drawable/ic_mic" />
+            android:src="@drawable/ic_mic_off" />
+
+        <com.aivoicekeyboard.app.overlay.FloatingWaveOrbView
+            android:id="@+id/waveOrbView"
+            android:layout_width="76dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="8dp" />
 
         <TextView
             android:id="@+id/tvFloatStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="6dp"
             android:ellipsize="end"
-            android:maxWidth="130dp"
+            android:maxWidth="105dp"
             android:maxLines="1"
-            android:text="@string/float_tap_to_speak"
+            android:text="@string/status_listening"
             android:textColor="@color/text_primary"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <ImageButton
-            android:id="@+id/btnFloatCollapse"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/bg_icon_circle"
-            android:contentDescription="@string/cd_settings"
-            android:padding="7dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_settings" />
-
-        <ImageButton
             android:id="@+id/btnFloatClose"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:background="@drawable/bg_icon_circle"
             android:contentDescription="@string/cd_close_popup"
-            android:padding="7dp"
+            android:padding="6dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_close" />
     </LinearLayout>

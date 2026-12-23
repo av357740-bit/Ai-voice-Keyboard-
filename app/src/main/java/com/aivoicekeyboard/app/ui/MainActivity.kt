@@ -11,7 +11,6 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
-import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
@@ -20,12 +19,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.aivoicekeyboard.app.R
+import com.aivoicekeyboard.app.audio.NoFocusAudioRecorder
 import com.aivoicekeyboard.app.databinding.ActivityMainBinding
 import com.aivoicekeyboard.app.engine.DownloadState
-import com.aivoicekeyboard.app.engine.GroqSttEngine
-import com.aivoicekeyboard.app.engine.OfflineModelManager
 import com.aivoicekeyboard.app.engine.OfflineModelSpec
-import com.aivoicekeyboard.app.engine.SarvamSttEngine
+import com.aivoicekeyboard.app.engine.SttDispatcher
+import com.aivoicekeyboard.app.overlay.FloatingWaveOrbView
+import com.aivoicekeyboard.app.overlay.VoiceOverlayAccessibilityService
 import com.aivoicekeyboard.app.settings.GroqQuotaTracker
 import com.aivoicekeyboard.app.settings.IdleTimeoutOption
 import com.aivoicekeyboard.app.settings.KeystoreSecurePrefs
@@ -42,26 +42,31 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
- * Main setup & settings screen:
- * - 3-step onboarding (Mic Permission → Enable Keyboard → Select Keyboard)
- * - 1-click Offline model downloader (Whisper Tiny/Base, Dolphin Indic + Silero VAD)
- * - 1-2 click Groq Whisper & Sarvam AI (saaras:v4) encrypted API key setup
- * - Voice & Smart Idle Auto-OFF controls
+ * Wispr Flow-style setup & settings screen (NO keyboard replacement!).
+ * - Keeps the user's default keyboard (Gboard / Samsung) completely intact
+ * - Sets up Mic + Accessibility floating voice bubble (auto-show/hide with keyboard)
+ * - Real live in-app Mic & AI test with [FloatingWaveOrbView]
+ * - Offline (sherpa-onnx) + Groq + Sarvam (saaras:v4) + ANY OpenAI-compatible Custom AI
  */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var uiPrefs: UiPrefs
     private lateinit var securePrefs: KeystoreSecurePrefs
-    private lateinit var modelManager: OfflineModelManager
-    private lateinit var groqEngine: GroqSttEngine
-    private lateinit var sarvamEngine: SarvamSttEngine
-    private lateinit var groqQuotaTracker: GroqQuotaTracker
+    private lateinit var sttDispatcher: SttDispatcher
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var downloadJob: Job? = null
+
+    // Live in-app mic test state
+    private var testRecorder: NoFocusAudioRecorder? = null
+    private val testSamplesLock = Any()
+    private var testSamples = ShortArray(TEST_MAX_SAMPLES)
+    private var testSampleCount = 0
+    private var isLiveTesting = false
 
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -72,7 +77,7 @@ class MainActivity : AppCompatActivity() {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
-        startFloatingPopupIfAllowed()
+        refreshSetupStatus()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,18 +87,17 @@ class MainActivity : AppCompatActivity() {
 
         uiPrefs = UiPrefs(this)
         securePrefs = KeystoreSecurePrefs(this)
-        groqQuotaTracker = GroqQuotaTracker(this)
-        modelManager = OfflineModelManager(this)
-        groqEngine = GroqSttEngine(securePrefs, groqQuotaTracker)
-        sarvamEngine = SarvamSttEngine(securePrefs)
+        sttDispatcher = SttDispatcher(this, securePrefs)
 
         bindOnboardingControls()
+        bindLiveMicTest()
         bindEngineAndLanguageControls()
         bindOfflineModelCard()
         bindGroqCard()
         bindSarvamCard()
+        bindCustomAiCard()
         bindVoiceControls()
-        bindFloatingPopupAndAbout()
+        bindAboutCard()
         setupExitConfirmation()
 
         refreshAllUi()
@@ -102,11 +106,21 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshAllUi()
+        VoiceOverlayAccessibilityService.notifySettingsChanged()
+    }
+
+    override fun onPause() {
+        if (isLiveTesting) {
+            stopAndCancelLiveTest()
+        }
+        super.onPause()
     }
 
     override fun onDestroy() {
+        stopAndCancelLiveTest()
         downloadJob?.cancel()
-        activityScope.cancel()
+        activityScope.launch { sttDispatcher.release() }
+            .invokeOnCompletion { activityScope.cancel() }
         super.onDestroy()
     }
 
@@ -114,14 +128,164 @@ class MainActivity : AppCompatActivity() {
         binding.btnGrantMic.setOnClickListener {
             if (!hasMicPermission()) {
                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        binding.btnEnableKeyboard.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+
+        binding.btnEnableOverlay.setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            } catch (_: Throwable) {
+                Toast.makeText(this, "Accessibility Settings नहीं खुल सकी", Toast.LENGTH_SHORT).show()
+            }
         }
-        binding.btnSelectKeyboard.setOnClickListener {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-            imm?.showInputMethodPicker()
+
+        binding.btnOpenAppInfo.setOnClickListener {
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (_: Throwable) {
+                Toast.makeText(this, "App Info नहीं खुल सकी", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        binding.switchOverlayEnabled.setOnCheckedChangeListener { _, isChecked ->
+            uiPrefs.overlayEnabled = isChecked
+            VoiceOverlayAccessibilityService.notifySettingsChanged()
+        }
+        binding.switchOnlyWithKeyboard.setOnCheckedChangeListener { _, isChecked ->
+            uiPrefs.showOnlyWithKeyboard = isChecked
+            VoiceOverlayAccessibilityService.notifySettingsChanged()
+        }
+        binding.switchAutoStopHide.setOnCheckedChangeListener { _, isChecked ->
+            uiPrefs.autoStopWhenBubbleHides = isChecked
+        }
+    }
+
+    private fun bindLiveMicTest() {
+        binding.btnLiveTest.setOnClickListener {
+            if (!isLiveTesting) {
+                startLiveTest()
+            } else {
+                stopAndTranscribeLiveTest()
+            }
+        }
+    }
+
+    private fun startLiveTest() {
+        if (!hasMicPermission()) {
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            binding.tvLiveTestResult.text = getString(R.string.mic_permission_needed)
+            return
+        }
+
+        synchronized(testSamplesLock) {
+            testSampleCount = 0
+        }
+
+        val recorder = NoFocusAudioRecorder(
+            context = this,
+            onFrame = { frame, count, rms ->
+                synchronized(testSamplesLock) {
+                    val room = testSamples.size - testSampleCount
+                    val toCopy = if (count < room) count else room
+                    if (toCopy > 0) {
+                        System.arraycopy(frame, 0, testSamples, testSampleCount, toCopy)
+                        testSampleCount += toCopy
+                    }
+                }
+                val visual = (rms * 10f).coerceIn(0f, 1f)
+                runOnUiThread {
+                    if (isLiveTesting) {
+                        binding.testWaveOrb.setAudioLevel(visual)
+                    }
+                }
+            },
+            onError = { err ->
+                runOnUiThread {
+                    isLiveTesting = false
+                    binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.ERROR)
+                    binding.btnLiveTest.text = getString(R.string.btn_live_test_start)
+                    binding.tvLiveTestResult.text = "Mic error: $err"
+                }
+            }
+        )
+
+        if (recorder.start()) {
+            testRecorder = recorder
+            isLiveTesting = true
+            binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.LISTENING)
+            binding.btnLiveTest.text = getString(R.string.btn_live_test_stop)
+            binding.tvLiveTestResult.text = "बोलिए… (वेव चलती दिखेगी; चुप रहने पर शांत रहेगी)"
+        }
+    }
+
+    private fun stopAndTranscribeLiveTest() {
+        isLiveTesting = false
+        testRecorder?.stop()
+        testRecorder = null
+
+        val pcm = synchronized(testSamplesLock) {
+            testSamples.copyOf(testSampleCount)
+        }
+
+        if (pcm.size < 4000) {
+            binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.IDLE)
+            binding.btnLiveTest.text = getString(R.string.btn_live_test_start)
+            binding.tvLiveTestResult.text = "बहुत छोटा ऑडियो — कम से कम 1–2 सेकंड बोलें"
+            return
+        }
+
+        val engine = uiPrefs.selectedEngine
+        val language = uiPrefs.selectedLanguage
+        val seconds = pcm.size / 16000f
+        binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.PROCESSING)
+        binding.btnLiveTest.isEnabled = false
+        binding.btnLiveTest.text = getString(R.string.btn_live_test_start)
+        binding.tvLiveTestResult.text = String.format(
+            Locale.US,
+            "%s से %.1fs ऑडियो ट्रांसक्राइब हो रहा है…",
+            engine.label,
+            seconds
+        )
+
+        activityScope.launch {
+            val result = sttDispatcher.transcribeWithFallback(pcm, engine, language)
+            binding.btnLiveTest.isEnabled = true
+            if (result.text != null) {
+                binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.IDLE)
+                val prefix = if (result.fellBackFrom != null) {
+                    "⚠️ ${result.fellBackFrom.label} फेल (${result.errorMessage}) → Offline नतीजा:\n"
+                } else {
+                    "✅ ${result.usedEngine.label} काम कर रहा है:\n"
+                }
+                binding.tvLiveTestResult.text = "$prefix\"${result.text.ifBlank { "(कोई शब्द नहीं मिला)" }}\""
+            } else {
+                binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.ERROR)
+                binding.tvLiveTestResult.text = "❌ ${result.usedEngine.label} फेल: ${result.errorMessage ?: "Unknown error"}"
+            }
+            refreshApiStatuses()
+        }
+    }
+
+    private fun stopAndCancelLiveTest() {
+        isLiveTesting = false
+        testRecorder?.stop()
+        testRecorder = null
+        if (::binding.isInitialized) {
+            binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.IDLE)
+            binding.btnLiveTest.text = getString(R.string.btn_live_test_start)
+            binding.btnLiveTest.isEnabled = true
         }
     }
 
@@ -129,6 +293,7 @@ class MainActivity : AppCompatActivity() {
         binding.mainChipOffline.setOnClickListener { selectEngine(SttEngine.OFFLINE) }
         binding.mainChipGroq.setOnClickListener { selectEngine(SttEngine.GROQ) }
         binding.mainChipSarvam.setOnClickListener { selectEngine(SttEngine.SARVAM) }
+        binding.mainChipCustom.setOnClickListener { selectEngine(SttEngine.CUSTOM) }
 
         binding.mainChipHindi.setOnClickListener { selectLanguage(VoiceLanguage.HINDI) }
         binding.mainChipEnglish.setOnClickListener { selectLanguage(VoiceLanguage.ENGLISH) }
@@ -163,7 +328,7 @@ class MainActivity : AppCompatActivity() {
 
             downloadJob = activityScope.launch {
                 val result = try {
-                    modelManager.downloadAndInstall(spec) { progress ->
+                    sttDispatcher.modelManager.downloadAndInstall(spec) { progress ->
                         runOnUiThread {
                             binding.progressOfflineDownload.progress = progress.percent
                             binding.tvOfflineStatus.text = progress.statusText
@@ -197,7 +362,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnDeleteModel.setOnClickListener {
             val spec = OfflineModelSpec.fromId(securePrefs.selectedOfflineModelId)
-            modelManager.deleteModel(spec)
+            sttDispatcher.modelManager.deleteModel(spec)
             Toast.makeText(this, "${spec.displayName} हटाया गया", Toast.LENGTH_SHORT).show()
             refreshOfflineStatus()
         }
@@ -212,7 +377,7 @@ class MainActivity : AppCompatActivity() {
             securePrefs.groqModel = KeystoreSecurePrefs.GROQ_MODEL_ACCURATE
             refreshChipStyles()
         }
-        binding.btnGroqGetKey.setOnClickListener { openUrl(GroqSttEngine.CONSOLE_URL) }
+        binding.btnGroqGetKey.setOnClickListener { openUrl("https://console.groq.com/keys") }
         binding.btnGroqPaste.setOnClickListener { pasteClipboardInto(binding.etGroqKey) }
         binding.btnGroqClear.setOnClickListener {
             securePrefs.groqApiKey = ""
@@ -220,27 +385,35 @@ class MainActivity : AppCompatActivity() {
             refreshApiStatuses()
         }
         binding.btnGroqTestSave.setOnClickListener {
-            val candidate = binding.etGroqKey.text?.toString().orEmpty().trim()
+            val candidate = KeystoreSecurePrefs.sanitizeKey(binding.etGroqKey.text?.toString().orEmpty())
             if (candidate.isEmpty()) {
                 binding.tvGroqStatus.text = "पहले API Key पेस्ट करें"
                 return@setOnClickListener
             }
             binding.btnGroqTestSave.isEnabled = false
-            binding.tvGroqStatus.text = "चेक हो रहा है…"
+            binding.tvGroqStatus.text = "Groq से जाँच हो रही है…"
             activityScope.launch {
-                val (ok, message) = groqEngine.testApiKey(candidate)
+                val (ok, message) = sttDispatcher.groqEngine.testApiKey(candidate)
                 if (ok) {
-                    securePrefs.groqApiKey = candidate
-                    binding.etGroqKey.setText("")
+                    val saved = securePrefs.saveGroqKeyVerified(candidate)
+                    if (saved) {
+                        uiPrefs.selectedEngine = SttEngine.GROQ
+                        binding.etGroqKey.setText("")
+                        refreshChipStyles()
+                        binding.tvGroqStatus.text = "$message (${KeystoreSecurePrefs.maskKey(candidate)})"
+                    } else {
+                        binding.tvGroqStatus.text = getString(R.string.key_save_failed)
+                    }
+                } else {
+                    binding.tvGroqStatus.text = "❌ $message"
                 }
-                binding.tvGroqStatus.text = message
                 binding.btnGroqTestSave.isEnabled = true
             }
         }
     }
 
     private fun bindSarvamCard() {
-        binding.btnSarvamGetKey.setOnClickListener { openUrl(SarvamSttEngine.DASHBOARD_URL) }
+        binding.btnSarvamGetKey.setOnClickListener { openUrl("https://dashboard.sarvam.ai/") }
         binding.btnSarvamPaste.setOnClickListener { pasteClipboardInto(binding.etSarvamKey) }
         binding.btnSarvamClear.setOnClickListener {
             securePrefs.sarvamApiKey = ""
@@ -248,21 +421,72 @@ class MainActivity : AppCompatActivity() {
             refreshApiStatuses()
         }
         binding.btnSarvamTestSave.setOnClickListener {
-            val candidate = binding.etSarvamKey.text?.toString().orEmpty().trim()
+            val candidate = KeystoreSecurePrefs.sanitizeKey(binding.etSarvamKey.text?.toString().orEmpty())
             if (candidate.isEmpty()) {
                 binding.tvSarvamStatus.text = "पहले API Key पेस्ट करें"
                 return@setOnClickListener
             }
             binding.btnSarvamTestSave.isEnabled = false
-            binding.tvSarvamStatus.text = "चेक हो रहा है…"
+            binding.tvSarvamStatus.text = "Sarvam saaras:v4 से जाँच हो रही है…"
             activityScope.launch {
-                val (ok, message) = sarvamEngine.testApiKey(candidate)
+                val (ok, message) = sttDispatcher.sarvamEngine.testApiKey(candidate)
                 if (ok) {
-                    securePrefs.sarvamApiKey = candidate
-                    binding.etSarvamKey.setText("")
+                    val saved = securePrefs.saveSarvamKeyVerified(candidate)
+                    if (saved) {
+                        uiPrefs.selectedEngine = SttEngine.SARVAM
+                        binding.etSarvamKey.setText("")
+                        refreshChipStyles()
+                        binding.tvSarvamStatus.text = "$message (${KeystoreSecurePrefs.maskKey(candidate)})"
+                    } else {
+                        binding.tvSarvamStatus.text = getString(R.string.key_save_failed)
+                    }
+                } else {
+                    binding.tvSarvamStatus.text = "❌ $message"
                 }
-                binding.tvSarvamStatus.text = message
                 binding.btnSarvamTestSave.isEnabled = true
+            }
+        }
+    }
+
+    private fun bindCustomAiCard() {
+        binding.etCustomBaseUrl.setText(securePrefs.customBaseUrl)
+        binding.etCustomModel.setText(securePrefs.customModel)
+
+        binding.btnCustomPaste.setOnClickListener { pasteClipboardInto(binding.etCustomKey) }
+        binding.btnCustomClear.setOnClickListener {
+            securePrefs.customApiKey = ""
+            binding.etCustomKey.setText("")
+            refreshApiStatuses()
+        }
+        binding.btnCustomTestSave.setOnClickListener {
+            val baseUrl = binding.etCustomBaseUrl.text?.toString().orEmpty().trim()
+            val model = binding.etCustomModel.text?.toString().orEmpty().trim()
+                .ifEmpty { KeystoreSecurePrefs.DEFAULT_CUSTOM_MODEL }
+            val candidate = KeystoreSecurePrefs.sanitizeKey(binding.etCustomKey.text?.toString().orEmpty())
+            if (candidate.isEmpty()) {
+                binding.tvCustomStatus.text = "पहले API Key पेस्ट करें"
+                return@setOnClickListener
+            }
+            binding.btnCustomTestSave.isEnabled = false
+            binding.tvCustomStatus.text = "Custom AI से जाँच हो रही है…"
+            activityScope.launch {
+                val (ok, message) = sttDispatcher.customEngine.testApiKey(baseUrl, candidate, model)
+                if (ok) {
+                    securePrefs.customBaseUrl = baseUrl
+                    securePrefs.customModel = model
+                    val saved = securePrefs.saveCustomKeyVerified(candidate)
+                    if (saved) {
+                        uiPrefs.selectedEngine = SttEngine.CUSTOM
+                        binding.etCustomKey.setText("")
+                        refreshChipStyles()
+                        binding.tvCustomStatus.text = "$message (${KeystoreSecurePrefs.maskKey(candidate)})"
+                    } else {
+                        binding.tvCustomStatus.text = getString(R.string.key_save_failed)
+                    }
+                } else {
+                    binding.tvCustomStatus.text = "❌ $message"
+                }
+                binding.btnCustomTestSave.isEnabled = true
             }
         }
     }
@@ -281,51 +505,13 @@ class MainActivity : AppCompatActivity() {
         binding.chipPauseNormal.setOnClickListener { selectPauseDuration(PauseDurationOption.BALANCED) }
         binding.chipPauseSlow.setOnClickListener { selectPauseDuration(PauseDurationOption.PATIENT) }
 
-        binding.switchAutoStopClose.isChecked = uiPrefs.autoStopOnKeyboardClose
-        binding.switchAutoStopClose.setOnCheckedChangeListener { _, isChecked ->
-            uiPrefs.autoStopOnKeyboardClose = isChecked
-        }
-
         binding.switchSmartMerge.isChecked = uiPrefs.smartPhraseMerge
         binding.switchSmartMerge.setOnCheckedChangeListener { _, isChecked ->
             uiPrefs.smartPhraseMerge = isChecked
         }
     }
 
-    private fun bindFloatingPopupAndAbout() {
-        binding.btnToggleFloatingPopup.setOnClickListener {
-            if (uiPrefs.floatingPopupEnabled) {
-                uiPrefs.floatingPopupEnabled = false
-                FloatingMicService.stop(this)
-                refreshPopupButton()
-                return@setOnClickListener
-            }
-
-            if (!Settings.canDrawOverlays(this)) {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
-                )
-                try {
-                    startActivity(intent)
-                } catch (_: Throwable) {
-                    Toast.makeText(this, R.string.overlay_permission_needed, Toast.LENGTH_SHORT).show()
-                }
-                return@setOnClickListener
-            }
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                startFloatingPopupIfAllowed()
-            }
-        }
-
+    private fun bindAboutCard() {
         binding.btnReplayIntro.setOnClickListener {
             startActivity(
                 Intent(this, IntroActivity::class.java).apply {
@@ -333,17 +519,6 @@ class MainActivity : AppCompatActivity() {
                 }
             )
         }
-    }
-
-    private fun startFloatingPopupIfAllowed() {
-        if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, R.string.overlay_permission_needed, Toast.LENGTH_SHORT).show()
-            refreshPopupButton()
-            return
-        }
-        uiPrefs.floatingPopupEnabled = true
-        FloatingMicService.start(this)
-        refreshPopupButton()
     }
 
     private fun setupExitConfirmation() {
@@ -415,22 +590,12 @@ class MainActivity : AppCompatActivity() {
         refreshChipStyles()
         refreshOfflineStatus()
         refreshApiStatuses()
-        refreshPopupButton()
-    }
-
-    private fun refreshPopupButton() {
-        val hasOverlay = Settings.canDrawOverlays(this)
-        binding.btnToggleFloatingPopup.text = when {
-            !hasOverlay -> getString(R.string.btn_popup_grant)
-            uiPrefs.floatingPopupEnabled -> getString(R.string.btn_popup_stop)
-            else -> getString(R.string.btn_popup_start)
-        }
     }
 
     private fun refreshOfflineStatus() {
         if (downloadJob?.isActive == true) return
         val spec = OfflineModelSpec.fromId(securePrefs.selectedOfflineModelId)
-        val ready = modelManager.isModelReady(spec)
+        val ready = sttDispatcher.modelManager.isModelReady(spec)
         binding.tvOfflineStatus.text = if (ready) {
             getString(R.string.model_status_ready)
         } else {
@@ -441,18 +606,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshApiStatuses() {
-        binding.tvGroqStatus.text = if (securePrefs.groqApiKey.isNotBlank()) {
-            getString(R.string.key_saved_masked)
+        val groqKey = securePrefs.groqApiKey
+        binding.tvGroqStatus.text = if (groqKey.isNotBlank()) {
+            getString(R.string.key_saved_fmt, KeystoreSecurePrefs.maskKey(groqKey))
         } else {
             getString(R.string.key_not_set)
         }
         binding.tvGroqUsage.text = getString(
             R.string.groq_usage_fmt,
-            groqQuotaTracker.getTodayCount(),
+            sttDispatcher.quotaTracker.getTodayCount(),
             GroqQuotaTracker.FREE_TIER_DAILY_HINT
         )
-        binding.tvSarvamStatus.text = if (securePrefs.sarvamApiKey.isNotBlank()) {
-            getString(R.string.key_saved_masked)
+
+        val sarvamKey = securePrefs.sarvamApiKey
+        binding.tvSarvamStatus.text = if (sarvamKey.isNotBlank()) {
+            getString(R.string.key_saved_fmt, KeystoreSecurePrefs.maskKey(sarvamKey))
+        } else {
+            getString(R.string.key_not_set)
+        }
+
+        val customKey = securePrefs.customApiKey
+        binding.tvCustomStatus.text = if (customKey.isNotBlank()) {
+            getString(R.string.key_saved_fmt, KeystoreSecurePrefs.maskKey(customKey))
         } else {
             getString(R.string.key_not_set)
         }
@@ -469,6 +644,7 @@ class MainActivity : AppCompatActivity() {
         applyChip(binding.mainChipOffline, engine == SttEngine.OFFLINE)
         applyChip(binding.mainChipGroq, engine == SttEngine.GROQ)
         applyChip(binding.mainChipSarvam, engine == SttEngine.SARVAM)
+        applyChip(binding.mainChipCustom, engine == SttEngine.CUSTOM)
 
         applyChip(binding.mainChipHindi, language == VoiceLanguage.HINDI)
         applyChip(binding.mainChipEnglish, language == VoiceLanguage.ENGLISH)
@@ -495,7 +671,9 @@ class MainActivity : AppCompatActivity() {
         applyChip(binding.chipPauseNormal, pause == PauseDurationOption.BALANCED)
         applyChip(binding.chipPauseSlow, pause == PauseDurationOption.PATIENT)
 
-        binding.switchAutoStopClose.isChecked = uiPrefs.autoStopOnKeyboardClose
+        binding.switchOverlayEnabled.isChecked = uiPrefs.overlayEnabled
+        binding.switchOnlyWithKeyboard.isChecked = uiPrefs.showOnlyWithKeyboard
+        binding.switchAutoStopHide.isChecked = uiPrefs.autoStopWhenBubbleHides
         binding.switchAutoFallback.isChecked = securePrefs.autoFallbackToOffline
         binding.switchSmartMerge.isChecked = uiPrefs.smartPhraseMerge
     }
@@ -518,14 +696,9 @@ class MainActivity : AppCompatActivity() {
         )
         binding.btnGrantMic.isEnabled = !micOk
 
-        val enabled = isKeyboardEnabled()
-        binding.btnEnableKeyboard.text = getString(
-            if (enabled) R.string.btn_keyboard_enabled else R.string.btn_enable_keyboard
-        )
-
-        val selected = isKeyboardSelected()
-        binding.btnSelectKeyboard.text = getString(
-            if (selected) R.string.btn_keyboard_selected else R.string.btn_select_keyboard
+        val overlayRunning = isAccessibilityEnabled() || VoiceOverlayAccessibilityService.isRunning()
+        binding.btnEnableOverlay.text = getString(
+            if (overlayRunning) R.string.btn_overlay_enabled else R.string.btn_enable_overlay
         )
     }
 
@@ -535,13 +708,15 @@ class MainActivity : AppCompatActivity() {
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
 
-    private fun isKeyboardEnabled(): Boolean {
-        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return false
-        return imm.enabledInputMethodList.any { it.packageName == packageName }
+    private fun isAccessibilityEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        return enabled.contains(packageName)
     }
 
-    private fun isKeyboardSelected(): Boolean {
-        val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
-        return current?.startsWith("$packageName/") == true
+    companion object {
+        private const val TEST_MAX_SAMPLES = 16_000 * 20 // up to 20s live test clip
     }
 }
