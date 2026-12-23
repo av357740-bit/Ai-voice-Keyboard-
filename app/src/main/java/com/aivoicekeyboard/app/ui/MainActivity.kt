@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var modelManager: OfflineModelManager
     private lateinit var groqEngine: GroqSttEngine
     private lateinit var sarvamEngine: SarvamSttEngine
+    private lateinit var groqQuotaTracker: GroqQuotaTracker
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var downloadJob: Job? = null
@@ -68,6 +69,12 @@ class MainActivity : AppCompatActivity() {
         refreshSetupStatus()
     }
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        startFloatingPopupIfAllowed()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -75,8 +82,9 @@ class MainActivity : AppCompatActivity() {
 
         uiPrefs = UiPrefs(this)
         securePrefs = KeystoreSecurePrefs(this)
+        groqQuotaTracker = GroqQuotaTracker(this)
         modelManager = OfflineModelManager(this)
-        groqEngine = GroqSttEngine(securePrefs)
+        groqEngine = GroqSttEngine(securePrefs, groqQuotaTracker)
         sarvamEngine = SarvamSttEngine(securePrefs)
 
         bindOnboardingControls()
@@ -85,6 +93,8 @@ class MainActivity : AppCompatActivity() {
         bindGroqCard()
         bindSarvamCard()
         bindVoiceControls()
+        bindFloatingPopupAndAbout()
+        setupExitConfirmation()
 
         refreshAllUi()
     }

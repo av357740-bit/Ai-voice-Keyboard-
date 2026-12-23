@@ -152,8 +152,9 @@ class NoFocusAudioRecorder(
                 }
             }
 
+            val activeRec = recorder ?: break
             val read = try {
-                recorder.read(frameBuffer, 0, frameBuffer.size, AudioRecord.READ_BLOCKING)
+                activeRec.read(frameBuffer, 0, frameBuffer.size, AudioRecord.READ_BLOCKING)
             } catch (_: Throwable) {
                 AudioRecord.ERROR_INVALID_OPERATION
             }

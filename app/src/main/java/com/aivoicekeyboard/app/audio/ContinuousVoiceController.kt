@@ -244,8 +244,6 @@ class ContinuousVoiceController(
                     }
                 }
             }
-
-            lastActivityCheckMs = now
         }
 
         emitted?.let(::dispatchUtterance)

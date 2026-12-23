@@ -98,10 +98,12 @@ class AiVoiceImeService : InputMethodService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val transcribeMutex = Mutex()
+    private val textPostProcessor = TextPostProcessor()
     private var inputSessionToken = 0L
 
     override fun onCreate() {
         super.onCreate()
+        ImeTextBridge.attach(this)
         uiPrefs = UiPrefs(this)
         securePrefs = KeystoreSecurePrefs(this)
         sttDispatcher = SttDispatcher(this, securePrefs)
@@ -158,9 +160,8 @@ class AiVoiceImeService : InputMethodService() {
                 val result = sttDispatcher.transcribeWithFallback(pcm, engine, language)
 
                 if (result.text != null) {
-                    val cleaned = result.text.trim()
-                    if (cleaned.isNotEmpty() && capturedToken == inputSessionToken) {
-                        commitVoicePhrase(cleaned)
+                    if (capturedToken == inputSessionToken) {
+                        commitVoicePhrase(result.text)
                     }
                     if (result.fellBackFrom != null) {
                         Toast.makeText(
@@ -181,12 +182,11 @@ class AiVoiceImeService : InputMethodService() {
         }
     }
 
-    private fun commitVoicePhrase(phrase: String) {
+    private fun commitVoicePhrase(rawPhrase: String) {
         val ic = currentInputConnection ?: return
-        val before = ic.getTextBeforeCursor(1, 0)
-        val needsLeadingSpace = !before.isNullOrEmpty() && !before.last().isWhitespace()
-        val textToCommit = if (needsLeadingSpace) " $phrase" else phrase
-        commitTrackedText(textToCommit)
+        val before = ic.getTextBeforeCursor(16, 0)
+        val processed = textPostProcessor.process(rawPhrase, before) ?: return
+        commitTrackedText(processed)
     }
 
     override fun onCreateInputView(): View {
@@ -736,16 +736,27 @@ class AiVoiceImeService : InputMethodService() {
     }
 
     private fun performTick() {
-        val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val vibrator: Vibrator? = getVibrator()
+        if (vibrator?.hasVibrator() == true) {
+            vibrator.vibrate(VibrationEffect.createOneShot(10L, VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+    }
+
+    private fun performDoubleTick() {
+        val vibrator: Vibrator? = getVibrator()
+        if (vibrator?.hasVibrator() == true) {
+            val timings = longArrayOf(0L, 45L, 70L, 45L)
+            vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
+        }
+    }
+
+    private fun getVibrator(): Vibrator? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
         } else {
             @Suppress("DEPRECATION")
             getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
-        if (vibrator?.hasVibrator() == true) {
-            vibrator.vibrate(VibrationEffect.createOneShot(10L, VibrationEffect.DEFAULT_AMPLITUDE))
-        }
-    }
 
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(
