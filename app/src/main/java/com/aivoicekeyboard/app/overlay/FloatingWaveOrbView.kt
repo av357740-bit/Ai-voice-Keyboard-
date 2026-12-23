@@ -75,7 +75,7 @@ class FloatingWaveOrbView @JvmOverloads constructor(
         if (w <= 0f || h <= 0f) return
 
         val nowMs = SystemClock.uptimeMillis()
-        val dt = if (lastFrameMs == 0L) 16f else (nowMs - lastFrameMs).coerceIn(8f, 64f).toFloat()
+        val dt = if (lastFrameMs == 0L) 16f else (nowMs - lastFrameMs).coerceIn(8L, 64L).toFloat()
         lastFrameMs = nowMs
         val t = nowMs / 1000f
 
