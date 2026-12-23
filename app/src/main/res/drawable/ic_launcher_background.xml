@@ -13,10 +13,17 @@
                 android:endX="108"
                 android:endY="108"
                 android:type="linear">
-                <item android:offset="0.0" android:color="#0F172A" />
-                <item android:offset="0.55" android:color="#134E4A" />
-                <item android:offset="1.0" android:color="#0E7490" />
+                <item android:offset="0.0" android:color="#0A0F1F" />
+                <item android:offset="0.48" android:color="#0F766E" />
+                <item android:offset="1.0" android:color="#0284C7" />
             </gradient>
         </aapt:attr>
     </path>
+    <!-- Soft outer glow halo -->
+    <path
+        android:fillColor="#22FFFFFF"
+        android:pathData="M54,18a36,36 0 1,0 0,72a36,36 0 1,0 0,-72z" />
+    <path
+        android:fillColor="#225EEAD4"
+        android:pathData="M54,26a28,28 0 1,0 0,56a28,28 0 1,0 0,-56z" />
 </vector>

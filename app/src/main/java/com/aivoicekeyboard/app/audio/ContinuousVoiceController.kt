@@ -217,7 +217,12 @@ class ContinuousVoiceController(
                 }
 
                 val silenceMs = now - lastSpeechMs
-                val pauseMs = uiPrefs.pauseDuration.pauseMs
+                val basePauseMs = uiPrefs.pauseDuration.pauseMs
+                val pauseMs = if (uiPrefs.smartPhraseMerge && currentEngine == SttEngine.GROQ) {
+                    basePauseMs + 450L
+                } else {
+                    basePauseMs
+                }
                 val durationMs = now - utteranceStartMs
 
                 when {

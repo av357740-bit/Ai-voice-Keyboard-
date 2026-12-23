@@ -90,15 +90,19 @@
 
 ---
 
-## ⏳ स्टेप 5: टेक्स्ट क्वालिटी, सुरक्षा और एक्स्ट्रा UX फ़ीचर्स
-- [ ] **5.1 स्मार्ट टेक्स्ट इन्सर्शन**
-  - [ ] Cursor/Target ऐप सेफ़्टी (दूसरे टेक्स्ट बॉक्स में गलत पुराना वाक्य न चिपके)
-  - [ ] सही स्पेस, कैपिटलाइज़ेशन और Whisper सन्नाटा हैल्ल्यूसिनेशन फ़िल्टर (`Thank you` / `धन्यवाद`)
-  - [ ] Undo Last + छोटा Punctuation बार (`।`, `,`, `?`, `.`)
-- [ ] **5.2 सुरक्षा और आसान Onboarding**
-  - [ ] `AndroidKeyStore` AES-GCM एन्क्रिप्टेड की स्टोरेज (कोई लॉग लीक नहीं, कोई deprecated crypto lib नहीं)
-  - [ ] 3-बटन Setup Wizard (`Mic Permission` → `Keyboard Enable` → `Offline Model / API Key`)
-  - [ ] Groq डेली रिक्वेस्ट काउंटर + Smart Phrase Merging
+## ✅ स्टेप 5: टेक्स्ट क्वालिटी, सुरक्षा, पॉपअप, Intro और UX पॉलिश
+- [x] **5.1 स्मार्ट टेक्स्ट इन्सर्शन (`TextPostProcessor.kt`)**
+  - [x] Cursor/Target ऐप सेफ़्टी (`inputSessionToken` से दूसरे टेक्स्ट बॉक्स में गलत पुराना वाक्य न चिपके)
+  - [x] सही स्पेस, इंग्लिश कैपिटलाइज़ेशन और Whisper सन्नाटा हैल्ल्यूसिनेशन फ़िल्टर (`Thank you` / `धन्यवाद` / `Subtitles by...`)
+  - [x] तुरंत रिपीट हुए डुप्लीकेट वाक्यों को रोकना
+- [x] **5.2 सुरक्षा, Groq लिमिट बचाव और Onboarding**
+  - [x] `AndroidKeyStore` AES-GCM एन्क्रिप्टेड की स्टोरेज (Step 4 में पूरा)
+  - [x] `GroqQuotaTracker.kt` (UTC रीसेट डेली काउंटर `X / 100 req`) + **Smart Phrase Merging** (+450ms पॉज़ जोड़ना)
+- [x] **5.3 यूज़र-माँगे गए एक्स्ट्रा UX फीचर्स (`Developer: Pravej Ahmad`)**
+  - [x] **अपग्रेडेड ऐप लोगो** (keycap + glowing voice wave + mic + AI sparkle)
+  - [x] **Intro / Splash स्क्रीन (`IntroActivity.kt`)** — पहली बार फीचर हाईलाइट्स + `Developer: Pravej Ahmad` + `"शुरू करें"`, बाद में तेज़ स्प्लैश + *"Intro दोबारा देखें"* बटन
+  - [x] **ऑप्शनल फ्लोटिंग माइक पॉपअप (`FloatingMicService.kt` + `ImeTextBridge.kt`)** — स्क्रीन पर ड्रैगेबल बबल → टैप पर छोटा माइक पैनल → बोलने पर सीधे एक्टिव बॉक्स में टाइप (या क्लिपबोर्ड में कॉपी), Android 14/15 `foregroundServiceType="microphone"` अनुपालन और `SYSTEM_ALERT_WINDOW` के साथ साफ़ Play Protect नोट
+  - [x] **Exit Confirmation Dialog** (`OnBackPressedCallback` → *"क्या आप बाहर निकलना चाहते हैं?"*)
 
 ---
 

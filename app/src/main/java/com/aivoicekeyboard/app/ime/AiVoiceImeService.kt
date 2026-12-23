@@ -33,6 +33,7 @@ import com.aivoicekeyboard.app.audio.ContinuousVoiceController
 import com.aivoicekeyboard.app.databinding.KeyboardViewBinding
 import com.aivoicekeyboard.app.engine.SileroVadDetector
 import com.aivoicekeyboard.app.engine.SttDispatcher
+import com.aivoicekeyboard.app.engine.TextPostProcessor
 import com.aivoicekeyboard.app.settings.KeystoreSecurePrefs
 import com.aivoicekeyboard.app.settings.MicUiState
 import com.aivoicekeyboard.app.settings.SttEngine
@@ -203,6 +204,7 @@ class AiVoiceImeService : InputMethodService() {
         if (!restarting) {
             inputSessionToken++
             undoStack.clear()
+            textPostProcessor.reset()
         }
         currentImeAction = (attribute?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
     }
@@ -234,6 +236,7 @@ class AiVoiceImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        ImeTextBridge.detach(this)
         stopBackspaceRepeat()
         voiceHook?.onStopListening()
         sileroVad?.release()

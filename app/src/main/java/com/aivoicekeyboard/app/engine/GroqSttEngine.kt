@@ -1,6 +1,7 @@
 package com.aivoicekeyboard.app.engine
 
 import com.aivoicekeyboard.app.audio.WavEncoder
+import com.aivoicekeyboard.app.settings.GroqQuotaTracker
 import com.aivoicekeyboard.app.settings.KeystoreSecurePrefs
 import com.aivoicekeyboard.app.settings.SttEngine
 import com.aivoicekeyboard.app.settings.VoiceLanguage
@@ -20,7 +21,8 @@ import java.util.concurrent.TimeUnit
  * Endpoint: POST https://api.groq.com/openai/v1/audio/transcriptions
  */
 class GroqSttEngine(
-    private val securePrefs: KeystoreSecurePrefs
+    private val securePrefs: KeystoreSecurePrefs,
+    private val quotaTracker: GroqQuotaTracker? = null
 ) : SttTranscriber {
 
     private val client = OkHttpClient.Builder()
@@ -66,6 +68,7 @@ class GroqSttEngine(
 
             try {
                 client.newCall(request).execute().use { response ->
+                    quotaTracker?.increment()
                     val bodyStr = response.body?.string().orEmpty()
                     when (response.code) {
                         in 200..299 -> {

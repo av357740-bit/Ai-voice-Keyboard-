@@ -1,6 +1,7 @@
 package com.aivoicekeyboard.app.engine
 
 import android.content.Context
+import com.aivoicekeyboard.app.settings.GroqQuotaTracker
 import com.aivoicekeyboard.app.settings.KeystoreSecurePrefs
 import com.aivoicekeyboard.app.settings.SttEngine
 import com.aivoicekeyboard.app.settings.VoiceLanguage
@@ -14,9 +15,10 @@ class SttDispatcher(
     private val securePrefs: KeystoreSecurePrefs
 ) {
 
+    val quotaTracker = GroqQuotaTracker(context)
     val modelManager = OfflineModelManager(context)
     val offlineEngine = SherpaOfflineEngine(modelManager, securePrefs)
-    val groqEngine = GroqSttEngine(securePrefs)
+    val groqEngine = GroqSttEngine(securePrefs, quotaTracker)
     val sarvamEngine = SarvamSttEngine(securePrefs)
 
     suspend fun transcribeWithFallback(

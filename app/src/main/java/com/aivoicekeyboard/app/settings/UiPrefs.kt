@@ -50,6 +50,24 @@ class UiPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_AUTO_STOP_ON_CLOSE, value).apply()
         }
 
+    var introSeen: Boolean
+        get() = prefs.getBoolean(KEY_INTRO_SEEN, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_INTRO_SEEN, value).apply()
+        }
+
+    var floatingPopupEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FLOATING_POPUP, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_FLOATING_POPUP, value).apply()
+        }
+
+    var smartPhraseMerge: Boolean
+        get() = prefs.getBoolean(KEY_SMART_PHRASE_MERGE, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SMART_PHRASE_MERGE, value).apply()
+        }
+
     companion object {
         private const val PREFS_NAME = "ai_voice_keyboard_ui_prefs"
         private const val KEY_ENGINE = "selected_engine"
@@ -58,5 +76,8 @@ class UiPrefs(context: Context) {
         private const val KEY_NOISE_GATE = "noise_gate"
         private const val KEY_PAUSE_DURATION = "pause_duration"
         private const val KEY_AUTO_STOP_ON_CLOSE = "auto_stop_on_close"
+        private const val KEY_INTRO_SEEN = "intro_seen"
+        private const val KEY_FLOATING_POPUP = "floating_popup_enabled"
+        private const val KEY_SMART_PHRASE_MERGE = "smart_phrase_merge"
     }
 }

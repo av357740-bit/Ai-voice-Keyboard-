@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
@@ -14,6 +15,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -24,6 +26,7 @@ import com.aivoicekeyboard.app.engine.GroqSttEngine
 import com.aivoicekeyboard.app.engine.OfflineModelManager
 import com.aivoicekeyboard.app.engine.OfflineModelSpec
 import com.aivoicekeyboard.app.engine.SarvamSttEngine
+import com.aivoicekeyboard.app.settings.GroqQuotaTracker
 import com.aivoicekeyboard.app.settings.IdleTimeoutOption
 import com.aivoicekeyboard.app.settings.KeystoreSecurePrefs
 import com.aivoicekeyboard.app.settings.NoiseGateLevel
@@ -31,6 +34,7 @@ import com.aivoicekeyboard.app.settings.PauseDurationOption
 import com.aivoicekeyboard.app.settings.SttEngine
 import com.aivoicekeyboard.app.settings.UiPrefs
 import com.aivoicekeyboard.app.settings.VoiceLanguage
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -271,6 +275,78 @@ class MainActivity : AppCompatActivity() {
         binding.switchAutoStopClose.setOnCheckedChangeListener { _, isChecked ->
             uiPrefs.autoStopOnKeyboardClose = isChecked
         }
+
+        binding.switchSmartMerge.isChecked = uiPrefs.smartPhraseMerge
+        binding.switchSmartMerge.setOnCheckedChangeListener { _, isChecked ->
+            uiPrefs.smartPhraseMerge = isChecked
+        }
+    }
+
+    private fun bindFloatingPopupAndAbout() {
+        binding.btnToggleFloatingPopup.setOnClickListener {
+            if (uiPrefs.floatingPopupEnabled) {
+                uiPrefs.floatingPopupEnabled = false
+                FloatingMicService.stop(this)
+                refreshPopupButton()
+                return@setOnClickListener
+            }
+
+            if (!Settings.canDrawOverlays(this)) {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                try {
+                    startActivity(intent)
+                } catch (_: Throwable) {
+                    Toast.makeText(this, R.string.overlay_permission_needed, Toast.LENGTH_SHORT).show()
+                }
+                return@setOnClickListener
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                startFloatingPopupIfAllowed()
+            }
+        }
+
+        binding.btnReplayIntro.setOnClickListener {
+            startActivity(
+                Intent(this, IntroActivity::class.java).apply {
+                    putExtra(IntroActivity.EXTRA_REPLAY, true)
+                }
+            )
+        }
+    }
+
+    private fun startFloatingPopupIfAllowed() {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, R.string.overlay_permission_needed, Toast.LENGTH_SHORT).show()
+            refreshPopupButton()
+            return
+        }
+        uiPrefs.floatingPopupEnabled = true
+        FloatingMicService.start(this)
+        refreshPopupButton()
+    }
+
+    private fun setupExitConfirmation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                MaterialAlertDialogBuilder(this@MainActivity)
+                    .setTitle(R.string.exit_dialog_title)
+                    .setMessage(R.string.exit_dialog_msg)
+                    .setNegativeButton(R.string.exit_no, null)
+                    .setPositiveButton(R.string.exit_yes) { _, _ -> finish() }
+                    .show()
+            }
+        })
     }
 
     private fun openUrl(url: String) {
@@ -329,6 +405,16 @@ class MainActivity : AppCompatActivity() {
         refreshChipStyles()
         refreshOfflineStatus()
         refreshApiStatuses()
+        refreshPopupButton()
+    }
+
+    private fun refreshPopupButton() {
+        val hasOverlay = Settings.canDrawOverlays(this)
+        binding.btnToggleFloatingPopup.text = when {
+            !hasOverlay -> getString(R.string.btn_popup_grant)
+            uiPrefs.floatingPopupEnabled -> getString(R.string.btn_popup_stop)
+            else -> getString(R.string.btn_popup_start)
+        }
     }
 
     private fun refreshOfflineStatus() {
@@ -350,6 +436,11 @@ class MainActivity : AppCompatActivity() {
         } else {
             getString(R.string.key_not_set)
         }
+        binding.tvGroqUsage.text = getString(
+            R.string.groq_usage_fmt,
+            groqQuotaTracker.getTodayCount(),
+            GroqQuotaTracker.FREE_TIER_DAILY_HINT
+        )
         binding.tvSarvamStatus.text = if (securePrefs.sarvamApiKey.isNotBlank()) {
             getString(R.string.key_saved_masked)
         } else {
@@ -396,6 +487,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.switchAutoStopClose.isChecked = uiPrefs.autoStopOnKeyboardClose
         binding.switchAutoFallback.isChecked = securePrefs.autoFallbackToOffline
+        binding.switchSmartMerge.isChecked = uiPrefs.smartPhraseMerge
     }
 
     private fun applyChip(chip: TextView, selected: Boolean) {
