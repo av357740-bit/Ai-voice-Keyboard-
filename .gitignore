@@ -1,0 +1,22 @@
+# Gradle / Android build outputs
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# Large prebuilt native AAR (fetched via scripts/fetch-deps.sh & GitHub Actions)
+app/libs/*.aar
+app/libs/*.jar
+
+# Signing keys & secrets (never commit to a public repo)
+*.jks
+*.keystore
+signing.properties
+.env
+*.secret

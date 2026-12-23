@@ -1,0 +1,108 @@
+# AI Voice Keyboard — 6-Step Master Plan
+
+> **लक्ष्य:** एक ऐसा कस्टम Android कीबोर्ड (`InputMethodService`) बनाना जो ChatGPT / Gemini / Sarvam AI की तरह **लगातार सुनकर बोलकर टाइप करे**, **बैकग्राउंड वीडियो/ऑडियो को बिल्कुल न रोके** (बिना Audio Focus), **Offline (100% फ्री + अनलिमिटेड)** चले, और **1–2 क्लिक में Groq / Sarvam AI API Key** जोड़ने का ऑप्शन दे।
+
+---
+
+## 🛡️ विशेष सुरक्षा नियम: Google Play Protect से बचाव
+नए या sideloaded APKs को Google Play Protect कई बार ब्लॉक या चेतावनी ("Unrecognized app / Unsafe app blocked") देता है। इसे कम करने के लिए हर स्टेप में ये नियम लागू होंगे:
+- [x] **सिर्फ़ ज़रूरी Permissions:** `BIND_INPUT_METHOD`, `RECORD_AUDIO`, `INTERNET`, `VIBRATE`, `WAKE_LOCK` (कोई Accessibility, Overlay, SMS, Contacts, Storage या Install-packages परमिशन **नहीं**)।
+- [x] **Modern Target SDK:** `targetSdk = 35` और `compileSdk = 35` (पुराने targetSdk को Play Protect ज़्यादा फ़्लैग करता है)।
+- [x] **कोई Dynamic Code Loading नहीं:** Offline मॉडल सिर्फ़ डेटा फ़ाइल (`.onnx`) होंगे, ऐप के प्राइवेट फ़ोल्डर (`filesDir`) में।
+- [x] **Clean Signing Config:** पब्लिक रेपो में कोई प्राइवेट की/पासवर्ड नहीं; CI में `KEYSTORE_*` secrets से एक जैसी (consistent) साइनिंग का सपोर्ट।
+- [ ] **Clean App Identity (Step 2):** कस्टम adaptive icon, साफ़ ऐप नाम, clear privacy summary और साफ़ `AndroidManifest.xml` (`android:allowBackup="false"` ताकि API keys बैकअप में लीक न हों)।
+- [ ] **Play Protect Install Guide (Step 6):** README में साफ़ हिंदी गाइड कि अगर पहली बार Play Store से बाहर का APK होने पर *"Unrecognized app"* आए, तो सुरक्षित तरीके से *"More details → Install anyway"* कैसे करें।
+
+---
+
+## ✅ स्टेप 1: प्रोजेक्ट फाउंडेशन और बिल्ड-टाइम रिस्क चेक
+- [x] **1.1 GitHub और प्रोजेक्ट ढाँचा**
+  - [x] `av357740-bit/Ai-voice-Keyboard-` क्लोन करके Android (Kotlin) प्रोजेक्ट स्ट्रक्चर बनाना
+  - [x] Gradle (`8.10.2`), AGP (`8.7.3`), Kotlin (`2.0.21`), `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35` लॉक करना
+  - [x] `abiFilters = arm64-v8a` सेट करना (APK साइज कम रखने के लिए — ~25–35 MB)
+  - [x] `.gitignore` सेट करना (`*.jks`, `*.keystore`, `*.aar`, `local.properties`, `build/`, secrets बाहर रखने के लिए)
+- [x] **1.2 डिपेंडेंसी और मॉडल URL वेरिफ़िकेशन (बिल्ड-टाइम रिस्क पहले ही रोके गए)**
+  - [x] `sherpa-onnx` रिलीज़ चेक: `releases/latest` `nightly` है (उसमें AAR नहीं है) → पक्का वर्ज़न **`v2.0.4`** (`sherpa-onnx-2.0.4.aar`, ~58 MB raw) लॉक किया गया
+  - [x] मॉडल URLs वेरिफ़ाई किए गए (`asr-models` टैग):
+    - [x] Whisper Tiny: `sherpa-onnx-whisper-tiny.tar.bz2` (~111 MB)
+    - [x] Whisper Base: `sherpa-onnx-whisper-base.tar.bz2` (~198 MB)
+    - [x] Dolphin Small Indic Int8: `sherpa-onnx-dolphin-small-ctc-multi-lang-int8-2025-04-02.tar.bz2` (~183 MB)
+    - [x] Silero VAD Int8: `silero_vad.int8.onnx` (~213 KB)
+  - [x] `tar.bz2` एक्सट्रैक्शन के लिए **`org.apache.commons:commons-compress:1.28.0`** जोड़ा गया (Android stdlib में bzip2/tar नहीं होता!)
+  - [x] **Deprecated Library पकड़ी गई:** `androidx.security:security-crypto:1.1.0` deprecated है → उसकी जगह स्टेप 4 में हल्का, नेटिव `AndroidKeyStore` AES-GCM रैपर बनाएँगे (कम ब्लोट + बेहतर सुरक्षा)
+  - [x] `scripts/fetch-deps.sh` तैयार किया गया (Step 6 GitHub Actions भी इसे री-यूज़ करेगा)
+  - [x] मॉड्यूलर फ़ोल्डर स्ट्रक्चर बनाया गया (`ime/`, `audio/`, `engine/`, `settings/`, `ui/`)
+
+---
+
+## ⏳ स्टेप 2: कस्टम Android कीबोर्ड (`InputMethodService`) + स्मार्ट UI
+- [ ] **2.1 सिस्टम में हर जगह खुलने वाला कीबोर्ड**
+  - [ ] `AndroidManifest.xml` (Play Protect–safe न्यूनतम परमिशन + `android:allowBackup="false"`)
+  - [ ] `res/xml/method.xml` रजिस्टर करना (WhatsApp, YouTube, Chrome, Notes — हर जगह खुले)
+  - [ ] पूरा सामान्य कीबोर्ड: English QWERTY, Numbers/Symbols, Backspace (होल्ड = लगातार मिटे), Space, Enter/Search (`EditorInfo`), Globe/Switch बटन
+  - [ ] कस्टम Adaptive App Icon और डार्क/लाइट थीम
+- [ ] **2.2 ChatGPT / Gemini / Sarvam जैसा AI Voice Strip**
+  - [ ] बड़ा **Mic ON / OFF** बटन + लाइव पल्स/वेवफ़ॉर्म एनीमेशन
+  - [ ] स्टेटस चिप (`Idle` / `Listening` / `Processing` / `Offline Ready` / `Paused`)
+  - [ ] एक-टैप इंजन चिप (`Offline` | `Groq` | `Sarvam`)
+  - [ ] एक-टैप भाषा/मोड चिप (`हिंदी` | `English` | `Hinglish`)
+  - [ ] **Undo Last** बटन और **Settings** गियर आइकन
+
+---
+
+## ⏳ स्टेप 3: बिना Audio Focus वाला लगातार माइक + VAD
+- [ ] **3.1 वीडियो न रुकने वाली ऑडियो पाइपलाइन**
+  - [ ] `AudioManager.requestAudioFocus()` बिल्कुल कॉल **न** करना
+  - [ ] सीधे `AudioRecord` (16kHz, Mono, 16-bit PCM, `VOICE_RECOGNITION` + फ़ॉलबैक `MIC`)
+  - [ ] Android का इनबिल्ट `SpeechRecognizer` इस्तेमाल **न** करना
+- [ ] **3.2 लगातार सुनना, VAD और स्मार्ट ऑटो-ऑफ़**
+  - [ ] Silero VAD (`silero_vad.int8.onnx`) + एनर्जी फ़ॉलबैक (खाली सन्नाटा API को नहीं भेजा जाएगा)
+  - [ ] Pause ड्यूरेशन कंट्रोल (1.2–1.5s पॉज़ पर ट्रांसक्राइब)
+  - [ ] 25–30s लगातार बोलने पर सुरक्षित ऑटो-चंक
+  - [ ] **Idle Auto-OFF टाइमर:** `5 min` / `10 min` / `20 min` / `Never` (बोलने पर टाइमर रीसेट, सन्नाटे के बाद वाइब्रेशन + ऑटो-ऑफ़)
+- [ ] **3.3 रियल फ़ोन हैंडलिंग**
+  - [ ] इनकमिंग/आउटगोइंग कॉल पर तुरंत Pause, कॉल के बाद तैयार
+  - [ ] ईयरफ़ोन/ब्लूटूथ डिस्कनेक्ट पर क्रैश-प्रूफ़ स्विच
+  - [ ] नॉइज़ गेट स्लाइडर + स्पीकर इको टिप
+  - [ ] कीबोर्ड बंद होने पर सुरक्षित ऑटो-स्टॉप ऑप्शन + हल्का WakeLock कंट्रोल
+
+---
+
+## ⏳ स्टेप 4: तीनों STT इंजन + 1–2 क्लिक कनेक्ट
+- [ ] **4.1 Offline इंजन (`sherpa-onnx` v2.0.4)**
+  - [ ] मॉडल विकल्प: Whisper Tiny (~111 MB), Whisper Base (~198 MB), Dolphin Indic Int8 (~183 MB)
+  - [ ] 1-क्लिक इन-ऐप डाउनलोड मैनेजर (Progress, Cancel/Retry, Storage Check, Integrity Check, Unzip, Warmup)
+  - [ ] कम RAM फ़ोन के लिए सुरक्षित OOM बचाव (मॉडल अनलोड/रिलीज़)
+- [ ] **4.2 Groq Online इंजन**
+  - [ ] `POST https://api.groq.com/openai/v1/audio/transcriptions` (`whisper-large-v3-turbo` / `whisper-large-v3`)
+  - [ ] 1–2 क्लिक सेटअप: `Key पाएँ` + `Paste` + `Test & Save` (✅/एरर कारण)
+- [ ] **4.3 Sarvam AI Online इंजन**
+  - [ ] `POST https://api.sarvam.ai/speech-to-text` (`api-subscription-key` हेडर, मॉडल **`saaras:v4`**)
+  - [ ] मोड: `transcribe`, `codemix` (Hinglish), `transliterate`, `translate`
+  - [ ] 1–2 क्लिक सेटअप: `Key पाएँ` + `Paste` + `Test & Save`
+- [ ] **4.4 स्मार्ट Auto-Fallback**
+  - [ ] इंटरनेट जाने / `429` लिमिट भरने / क्रेडिट ख़त्म होने पर अपने-आप Offline इंजन पर स्विच (छोटे नोटिफ़िकेशन के साथ)
+
+---
+
+## ⏳ स्टेप 5: टेक्स्ट क्वालिटी, सुरक्षा और एक्स्ट्रा UX फ़ीचर्स
+- [ ] **5.1 स्मार्ट टेक्स्ट इन्सर्शन**
+  - [ ] Cursor/Target ऐप सेफ़्टी (दूसरे टेक्स्ट बॉक्स में गलत पुराना वाक्य न चिपके)
+  - [ ] सही स्पेस, कैपिटलाइज़ेशन और Whisper सन्नाटा हैल्ल्यूसिनेशन फ़िल्टर (`Thank you` / `धन्यवाद`)
+  - [ ] Undo Last + छोटा Punctuation बार (`।`, `,`, `?`, `.`)
+- [ ] **5.2 सुरक्षा और आसान Onboarding**
+  - [ ] `AndroidKeyStore` AES-GCM एन्क्रिप्टेड की स्टोरेज (कोई लॉग लीक नहीं, कोई deprecated crypto lib नहीं)
+  - [ ] 3-बटन Setup Wizard (`Mic Permission` → `Keyboard Enable` → `Offline Model / API Key`)
+  - [ ] Groq डेली रिक्वेस्ट काउंटर + Smart Phrase Merging
+
+---
+
+## ⏳ स्टेप 6: GitHub Actions ऑटो-बिल्ड (APK), सेल्फ़-चेक और हैंडओवर
+- [ ] **6.1 CI Workflow (`.github/workflows/build-apk.yml`)**
+  - [ ] Push पर `scripts/fetch-deps.sh` चलाकर `sherpa-onnx-2.0.4.aar` लाना और Gradle APK बिल्ड करना
+  - [ ] Optional GitHub Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) से consistent Release साइनिंग
+  - [ ] APK को Actions Artifacts में अपलोड करना
+- [ ] **6.2 वेरिफ़िकेशन और डिबग लूप**
+  - [ ] CI बिल्ड logs से GREEN (`SUCCESS`) वेरिफ़ाई करना और कोई भी बिल्ड एरर ठीक करना
+- [ ] **6.3 सरल हिंदी यूज़र गाइड (`README.md`)**
+  - [ ] APK डाउनलोड लिंक, इंस्टॉलेशन, **Google Play Protect** गाइड, API Key 2-क्लिक गाइड और रियल-फ़ोन टेस्ट चेकलिस्ट
