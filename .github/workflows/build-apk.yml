@@ -81,12 +81,12 @@ jobs:
       - name: Prepare Release Artifact
         run: |
           mkdir -p dist-apk
-          cp app/build/outputs/apk/release/app-release.apk dist-apk/AI-Voice-Bubble-v0.3.0-release.apk
+          cp app/build/outputs/apk/release/app-release.apk dist-apk/AI-Voice-Bubble-v0.4.0-release.apk
           ls -lh dist-apk/
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Voice-Bubble-v0.3.0-Release-APK
+          name: AI-Voice-Bubble-v0.4.0-Release-APK
           path: dist-apk/*.apk
           retention-days: 30

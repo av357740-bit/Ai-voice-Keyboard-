@@ -1,24 +1,46 @@
-# AI Voice Bubble (v0.3.0 — Play Protect-Friendly Release)
+# AI Voice Bubble (v0.4.0 Release)
 
-**Developer:** Pravej Ahmad
+**Developer:** Pravej Ahmad  
+**License:** Free & Open — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (`openwhispr-mobile` MIT notice & `sherpa-onnx` Apache 2.0 notice).
 
-> **कोई नया कीबोर्ड नहीं! कोई `AccessibilityService` नहीं!**
-> आपका पुराना कीबोर्ड (Gboard / Samsung Keyboard) **100% वैसा ही रहता है**। इस ऐप में एक प्रीमियम **डार्क-ग्लास फ़्लोटिंग माइक पिल** है — टैप करें, **असली 9-बार ग्लोइंग वेव** के साथ बिना वीडियो रोके बोलें, टेक्स्ट अपने-आप **Clipboard + History** में सेव होता है, और जहाँ चाहें **1-टैप Paste** करें!
+एक **100% फ्री, बिना लॉगिन, बिना पेवॉल** Android वॉइस डिक्टेशन ऐप — जो **वीडियो/ऑडियो रोके बिना** लगातार बोलकर लिखता है और आपका पुराना कीबोर्ड (Gboard / Samsung Keyboard) **बिल्कुल वैसा ही** रखता है!
 
-## v0.3.0 में क्या बेहतर हुआ?
-- **Play Protect-Friendly आर्किटेक्चर:** `BIND_ACCESSIBILITY_SERVICE` और `BIND_INPUT_METHOD` दोनों पूरी तरह हटा दिए गए!
-- **असली Signed Release APK (`debuggable=false`, R8 minified, RSA-2048 v2/v3 signed):** अब `app-debug.apk` नहीं!
-- **प्रीमियम डार्क-ग्लास UI:** Deep obsidian `#060A12`, frosted glass cards, electric teal-cyan gradient chips, edge-snapping floating orb!
-- **असली 9-बार ग्लोइंग लाइव वेवफ़ॉर्म (`FloatingWaveOrbView`):** चुप रहने पर शांत फ़्लैट डॉट्स; बोलते समय असली `AudioRecord` आवाज़ के हिसाब से ग्लोइंग वेव्स!
-- **Voice History (`VoiceHistoryStore`):** आख़िरी 50 बोली हुई आवाज़ें सेव — ऐप में **1-टैप Copy**, long-press Delete, या Clear All!
-- **4 इंजन (कोई भी AI):** `Offline (sherpa-onnx v2.0.4)` | `Groq Whisper` | `Sarvam AI saaras:v4` | `Any AI (Custom OpenAI-Compatible)`
-- **इन-ऐप लाइव टेस्ट:** **"🎤 बोलकर टेस्ट करें"** → नतीजा वहीं दिखेगा + **कॉपी करें** बटन!
+---
 
-## सेटअप (बस 3 क्लिक)
-1. GitHub Actions से **`AI-Voice-Bubble-v0.3.0-Release-APK`** डाउनलोड करें और इंस्टॉल करें।
-2. ऐप खोलें → **1. Mic अनुमति दें** → **2. Overlay अनुमति दें** → **● फ़्लोटिंग माइक चालू करें**।
-3. `Offline` मॉडल डाउनलोड करें (100% फ्री, अनलिमिटेड) या `Groq` / `Sarvam` / `Any AI` Key डालकर `Test & Save` करें।
+## मुख्य फ़ीचर्स (v0.4.0)
 
-> **नोट (अपडेट के लिए Persistent Signing Key):** बिना GitHub Secrets के भी CI हर बार एक असली unique RSA-2048 Release APK बनाता है; अगर भविष्य में बिना पुराने ऐप को uninstall किए सीधे update करना हो, तो GitHub repo Secrets में `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` जोड़ सकते हैं।
+- **Brand Glass 5-Tab UI (`openwhispr-mobile`-inspired):** Light & Dark दोनों थीम के साथ:
+  - **Dictate:** लाइव वॉइस डिक्टेशन + 9-बार असली ग्लोइंग लाइव वेवफ़ॉर्म (बोलने पर चलती है, चुप रहने पर शांत!) + 1-टैप **Copy / ✨ Polish / Share / Note सेव** + फ़्लोटिंग माइक पिल सेटअप।
+  - **Notes:** 100% लोकल वॉइस नोट्स (बनाएँ, एडिट करें, **Pin**, सर्च, कॉपी, शेयर, डिलीट और **✨ AI Polish**)।
+  - **History:** सर्च के साथ पूरी डिक्टेशन हिस्ट्री (अंतिम 50) — 1-टैप Copy, Note में सेव और हटाने के बटन।
+  - **Smart:** लोकल **Personal Dictionary** (Groq/Custom प्रॉम्प्ट में जाती है), **Snippets** (शॉर्टकट ऑटो-एक्सपैंड), **My Style** (`Clean / Formal / Casual / Bullets / Hinglish / Custom`), Offline फ़िलर सफ़ाई और लाइव टेस्ट प्रीव्यू।
+  - **Settings:** Offline मॉडल डाउनलोड, Groq Whisper, Sarvam AI (`saaras:v4`), Any AI (OpenAI-compatible), ऑटो-ऑफ़ टाइमर, Noise Gate, **Open Source Licenses**, Intro रीप्ले और Exit कन्फ़र्मेशन।
+- **वीडियो कभी नहीं रुकता:** कोई `requestAudioFocus()` नहीं, कोई Android `SpeechRecognizer` नहीं।
+- **Play Protect-Friendly (India):** कोई `BIND_ACCESSIBILITY_SERVICE`, कोई `BIND_INPUT_METHOD` और कोई `READ_PHONE_STATE` नहीं; R8-मिनिफ़ाइड **Signed Release APK** (`debuggable=false`, `arm64-v8a`)।
+- **इंजन (100% आपके कंट्रोल में):**
+  - **Offline (फ्री, अनलिमिटेड):** `sherpa-onnx v2.0.4` (`Whisper Tiny ~111 MB`, `Whisper Base ~198 MB`, `Dolphin Indic ~183 MB`, `Silero VAD ~213 KB`)।
+  - **Groq Whisper (BYOK):** `whisper-large-v3-turbo` / `whisper-large-v3` + AI Polish (`llama-3.1-8b-instant`)।
+  - **Sarvam AI (BYOK):** `saaras:v4` (`codemix` हिंदी/Hinglish)।
+  - **Any AI (BYOK):** कोई भी OpenAI-compatible `/audio/transcriptions` व `/chat/completions` सर्वर।
+  - API Keys केवल आपके फ़ोन में (`AndroidKeyStore` AES-256-GCM) सेव होती हैं।
 
-> **Play Protect ईमानदार नोट:** Play Store के बाहर से sideload किए गए नए APK पर कभी-कभी *"Unknown app — Scan / Install anyway"* चेतावनी आ सकती है, पर `AccessibilityService` और `debuggable=true` हटाने से India Play Protect का हार्ड-ब्लॉक कारण समाप्त कर दिया गया है।
+---
+
+## फ़ोन में कैसे इंस्टॉल और इस्तेमाल करें (सरल हिंदी गाइड)
+
+1. GitHub **Actions → Build Signed Release APK** (सबसे ऊपर वाला हरा ✅ Run) खोलें और **`AI-Voice-Bubble-v0.4.0-Release-APK`** ज़िप डाउनलोड करें।
+2. ज़िप Extract करके अंदर की **`AI-Voice-Bubble-v0.4.0-release.apk`** इंस्टॉल करें।
+   - *टिप:* अगर पुराना `v0.3.0` या `v0.2.0` अलग key से बना हो और "App not installed" दिखाए, तो पहले पुराना ऐप Uninstall करके नया इंस्टॉल करें।
+3. ऐप खोलकर **1. Mic अनुमति दें** और **2. फ़्लोटिंग अनुमति दें (Overlay)** दबाएँ।
+4. **इंजन चुनें:**
+   - **बिना इंटरनेट व अनलिमिटेड:** `Settings → Offline → Tiny (111 MB) → डाउनलोड करें`।
+   - **सुपर तेज़ / सटीक (वैकल्पिक):** `Settings → Groq` या `Sarvam` या `Any AI` में अपनी API Key पेस्ट करके **Test & Save** दबाएँ।
+5. **बोलना शुरू करें:**
+   - ऐप के **Dictate** टैब में सीधे बोलें, या **फ़्लोटिंग माइक चालू करें** दबाकर किसी भी ऐप में Gboard के साथ बोलें — टेक्स्ट अपने-आप कॉपी हो जाएगा, बस **Paste** दबाएँ!
+
+---
+
+## बिल्ड और टेस्ट
+
+- हर पुश पर GitHub Actions (`.github/workflows/build-apk.yml`) `testDebugUnitTest` और Signed Release `assembleRelease` चलाता है।
+- विस्तृत 5-स्टेप प्लान व `openwhispr-mobile` ऑडिट: [OPENWHISPR_PLAN.md](OPENWHISPR_PLAN.md)
