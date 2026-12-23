@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI Voice Keyboard</string>
+    <string name="ime_name">AI Voice Keyboard</string>
+    <string name="subtype_en_us">English (US) + Voice</string>
+    <string name="subtype_hi_in">Hindi / Hinglish + Voice</string>
+
+    <!-- Voice strip -->
+    <string name="status_idle">Ready</string>
+    <string name="status_listening">Listening…</string>
+    <string name="status_processing">Processing…</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_offline_ready">Offline Ready</string>
+    <string name="status_error">Mic Error</string>
+
+    <string name="engine_offline">Offline</string>
+    <string name="engine_groq">Groq</string>
+    <string name="engine_sarvam">Sarvam</string>
+
+    <string name="lang_hindi">हिंदी</string>
+    <string name="lang_english">English</string>
+    <string name="lang_hinglish">Hinglish</string>
+
+    <string name="cd_mic_toggle">Toggle voice typing microphone</string>
+    <string name="cd_undo">Undo last text</string>
+    <string name="cd_settings">Open AI Voice Keyboard settings</string>
+    <string name="cd_shift">Shift</string>
+    <string name="cd_backspace">Backspace</string>
+    <string name="cd_globe">Switch keyboard</string>
+    <string name="cd_enter">Enter</string>
+
+    <string name="mic_permission_needed">कृपया ऐप खोलकर Mic अनुमति दें</string>
+    <string name="step3_audio_hint">माइक तैयार (ऑडियो इंजन स्टेप 3 में जुड़ेगा)</string>
+
+    <!-- Main activity -->
+    <string name="main_subtitle">वीडियो रोके बिना लगातार बोलकर टाइप करें</string>
+    <string name="setup_card_title">त्वरित सेटअप</string>
+    <string name="btn_grant_mic">1. Mic अनुमति दें</string>
+    <string name="btn_mic_granted">✓ Mic अनुमति मिल गई</string>
+    <string name="btn_enable_keyboard">2. Keyboard चालू करें</string>
+    <string name="btn_keyboard_enabled">✓ Keyboard चालू है</string>
+    <string name="btn_select_keyboard">3. AI Voice Keyboard चुनें</string>
+    <string name="btn_keyboard_selected">✓ AI Voice Keyboard चुना हुआ है</string>
+    <string name="defaults_card_title">डिफ़ॉल्ट सेटिंग्स</string>
+    <string name="engine_label">इंजन (कीबोर्ड से भी 1-टैप में बदलें):</string>
+    <string name="language_label">भाषा / मोड:</string>
+    <string name="next_steps_note">Offline मॉडल डाउनलोड और Groq / Sarvam AI की 1–2 क्लिक API Key सेटिंग अगले स्टेप (Step 4) में यहाँ जुड़ेंगी।</string>
+    <string name="test_input_hint">यहाँ टैप करके अपना कीबोर्ड टेस्ट करें…</string>
+    <string name="privacy_note">निजता सुरक्षित: यह ऐप केवल ज़रूरी अनुमतियाँ लेता है। कोई बैकग्राउंड जासूसी या अनावश्यक डेटा संग्रह नहीं।</string>
+</resources>

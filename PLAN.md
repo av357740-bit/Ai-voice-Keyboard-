@@ -10,7 +10,7 @@
 - [x] **Modern Target SDK:** `targetSdk = 35` और `compileSdk = 35` (पुराने targetSdk को Play Protect ज़्यादा फ़्लैग करता है)।
 - [x] **कोई Dynamic Code Loading नहीं:** Offline मॉडल सिर्फ़ डेटा फ़ाइल (`.onnx`) होंगे, ऐप के प्राइवेट फ़ोल्डर (`filesDir`) में।
 - [x] **Clean Signing Config:** पब्लिक रेपो में कोई प्राइवेट की/पासवर्ड नहीं; CI में `KEYSTORE_*` secrets से एक जैसी (consistent) साइनिंग का सपोर्ट।
-- [ ] **Clean App Identity (Step 2):** कस्टम adaptive icon, साफ़ ऐप नाम, clear privacy summary और साफ़ `AndroidManifest.xml` (`android:allowBackup="false"` ताकि API keys बैकअप में लीक न हों)।
+- [x] **Clean App Identity (Step 2):** कस्टम adaptive icon, साफ़ ऐप नाम, clear privacy summary और साफ़ `AndroidManifest.xml` (`android:allowBackup="false"` ताकि API keys बैकअप में लीक न हों)।
 - [ ] **Play Protect Install Guide (Step 6):** README में साफ़ हिंदी गाइड कि अगर पहली बार Play Store से बाहर का APK होने पर *"Unrecognized app"* आए, तो सुरक्षित तरीके से *"More details → Install anyway"* कैसे करें।
 
 ---
@@ -35,18 +35,19 @@
 
 ---
 
-## ⏳ स्टेप 2: कस्टम Android कीबोर्ड (`InputMethodService`) + स्मार्ट UI
-- [ ] **2.1 सिस्टम में हर जगह खुलने वाला कीबोर्ड**
-  - [ ] `AndroidManifest.xml` (Play Protect–safe न्यूनतम परमिशन + `android:allowBackup="false"`)
-  - [ ] `res/xml/method.xml` रजिस्टर करना (WhatsApp, YouTube, Chrome, Notes — हर जगह खुले)
-  - [ ] पूरा सामान्य कीबोर्ड: English QWERTY, Numbers/Symbols, Backspace (होल्ड = लगातार मिटे), Space, Enter/Search (`EditorInfo`), Globe/Switch बटन
-  - [ ] कस्टम Adaptive App Icon और डार्क/लाइट थीम
-- [ ] **2.2 ChatGPT / Gemini / Sarvam जैसा AI Voice Strip**
-  - [ ] बड़ा **Mic ON / OFF** बटन + लाइव पल्स/वेवफ़ॉर्म एनीमेशन
-  - [ ] स्टेटस चिप (`Idle` / `Listening` / `Processing` / `Offline Ready` / `Paused`)
-  - [ ] एक-टैप इंजन चिप (`Offline` | `Groq` | `Sarvam`)
-  - [ ] एक-टैप भाषा/मोड चिप (`हिंदी` | `English` | `Hinglish`)
-  - [ ] **Undo Last** बटन और **Settings** गियर आइकन
+## ✅ स्टेप 2: कस्टम Android कीबोर्ड (`InputMethodService`) + स्मार्ट UI
+- [x] **2.1 सिस्टम में हर जगह खुलने वाला कीबोर्ड**
+  - [x] `AndroidManifest.xml` (Play Protect–safe न्यूनतम परमिशन + `android:allowBackup="false"` + `data_extraction_rules.xml`)
+  - [x] `res/xml/method.xml` रजिस्टर करना (WhatsApp, YouTube, Chrome, Notes — हर जगह खुले)
+  - [x] पूरा सामान्य कीबोर्ड: English QWERTY, Numbers/Symbols, Backspace (होल्ड = लगातार मिटे), Shift/CapsLock, Space, Enter/Search/Send (`EditorInfo`), Globe/Switch बटन
+  - [x] कस्टम Adaptive App Icon और डार्क/लाइट DayNight थीम
+- [x] **2.2 ChatGPT / Gemini / Sarvam जैसा AI Voice Strip**
+  - [x] बड़ा **Mic ON / OFF** बटन + लाइव 5-बार एनिमेटेड `WaveformView`
+  - [x] स्टेटस चिप (`Ready` / `Listening…` / `Processing…` / `Offline Ready` / `Paused` / `Mic Error`)
+  - [x] एक-टैप इंजन चिप (`Offline` | `Groq` | `Sarvam`)
+  - [x] एक-टैप भाषा/मोड चिप (`हिंदी` | `English` | `Hinglish`)
+  - [x] क्विक Punctuation बार (`।`, `,`, `?`, `.`), **Undo Last** बटन और **Settings** गियर आइकन
+  - [x] `MainActivity` 3-बटन त्वरित सेटअप और टेस्ट इनपुट बॉक्स (`VoiceSessionHook` स्टेप 3 के लिए तैयार)
 
 ---
 

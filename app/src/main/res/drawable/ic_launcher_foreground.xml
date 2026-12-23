@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left voice wave bars -->
+    <path
+        android:fillColor="#5EEAD4"
+        android:pathData="M29,48h4a2,2 0 0,1 2,2v8a2,2 0 0,1 -2,2h-4a2,2 0 0,1 -2,-2v-8a2,2 0 0,1 2,-2z" />
+    <path
+        android:fillColor="#2DD4BF"
+        android:pathData="M37,40h4a2,2 0 0,1 2,2v24a2,2 0 0,1 -2,2h-4a2,2 0 0,1 -2,-2v-24a2,2 0 0,1 2,-2z" />
+    <!-- Center microphone capsule -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,30c4.97,0 9,4.03 9,9v15c0,4.97 -4.03,9 -9,9s-9,-4.03 -9,-9V39c0,-4.97 4.03,-9 9,-9z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M41,54h3c0,5.52 4.48,10 10,10s10,-4.48 10,-10h3c0,6.68 -5.06,12.18 -11.5,12.92V73h6v3H46.5v-3h6v-6.08C46.06,66.18 41,60.68 41,54z" />
+    <!-- Right voice wave bars -->
+    <path
+        android:fillColor="#2DD4BF"
+        android:pathData="M67,40h4a2,2 0 0,1 2,2v24a2,2 0 0,1 -2,2h-4a2,2 0 0,1 -2,-2v-24a2,2 0 0,1 2,-2z" />
+    <path
+        android:fillColor="#5EEAD4"
+        android:pathData="M75,48h4a2,2 0 0,1 2,2v8a2,2 0 0,1 -2,2h-4a2,2 0 0,1 -2,-2v-8a2,2 0 0,1 2,-2z" />
+</vector>

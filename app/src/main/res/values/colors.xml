@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand -->
+    <color name="accent_primary">#0F766E</color>
+    <color name="accent_primary_pressed">#115E59</color>
+    <color name="accent_primary_soft">#CCFBF1</color>
+    <color name="accent_on_primary">#FFFFFF</color>
+
+    <!-- Status colors -->
+    <color name="status_idle">#64748B</color>
+    <color name="status_listening">#0D9488</color>
+    <color name="status_processing">#D97706</color>
+    <color name="status_paused">#6366F1</color>
+    <color name="status_error">#DC2626</color>
+
+    <!-- Light surfaces -->
+    <color name="app_bg">#F8FAFC</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="kb_bg">#E2E8F0</color>
+    <color name="strip_bg">#F1F5F9</color>
+    <color name="key_bg">#FFFFFF</color>
+    <color name="key_bg_pressed">#CBD5E1</color>
+    <color name="key_action_bg">#CBD5E1</color>
+    <color name="key_action_pressed">#94A3B8</color>
+    <color name="chip_bg">#E2E8F0</color>
+    <color name="chip_text">#334155</color>
+    <color name="divider_color">#CBD5E1</color>
+
+    <!-- Text -->
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#475569</color>
+    <color name="key_text">#0F172A</color>
+</resources>
