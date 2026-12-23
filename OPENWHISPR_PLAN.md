@@ -60,7 +60,7 @@
 - [x] My Style screen upgraded with `Custom` tone prompt + Offline/AI toggles + Live Preview tester
 - [x] Optional AI Cleanup / Polishing pass (`AiTextPolisher`) via Groq (`llama-3.1-8b-instant`) or OpenAI-compatible `/chat/completions`, plus 1-tap `✨ Polish` button on Dictate & Notes
 
-### स्टेप 4 — इंजन (100% फ्री / BYOK) (CURRENT)
+### स्टेप 4 — इंजन (100% फ्री / BYOK) (Done — CI #51364269066)
 - [x] Live-verified all 4 `sherpa-onnx` offline model URLs (`HTTP 200`): Whisper Tiny (111 MB), Whisper Base (198 MB), Dolphin Indic (183 MB), Silero VAD (213 KB)
 - [x] Added instant cancellation check inside `.tar.bz2` extraction inner loop (`OfflineModelManager`)
 - [x] Live-verified Groq `/models` (`401`), Groq `/chat/completions` (`401`), and Sarvam `saaras:v4` `codemix` (`403`) endpoint contracts
@@ -68,7 +68,8 @@
 - [x] Enhanced `ApiErrorParser` with clear Hindi action hints for 401/402/403/429
 - [x] Confirmed zero `requestAudioFocus()` and zero `SpeechRecognizer` usage across the entire codebase
 
-### स्टेप 5 — बिल्ड और टेस्ट (Pending)
-- [ ] Update & run GitHub Actions CI (`testDebugUnitTest` + Signed Release APK `assembleRelease`)
-- [ ] Verify zero Play Protect triggers (`BIND_ACCESSIBILITY_SERVICE`, `BIND_INPUT_METHOD`, `READ_PHONE_STATE`)
-- [ ] Update `README.md` + URL bookmark and deliver final APK download link with simple Hindi setup guide
+### स्टेप 5 — बिल्ड और टेस्ट (COMPLETE — v0.4.0)
+- [x] Updated GitHub Actions artifact name to `AI-Voice-Bubble-v0.4.0-Release-APK`
+- [x] Final static audit passed: XML valid, ViewBindings matched, 0 Play Protect triggers, 0 forbidden APIs, 0 archives/keystores
+- [x] Updated `README.md` with Hindi install/usage guide, features, and MIT attribution
+- [x] Signed Release APK built on GitHub Actions & bookmarked for direct download
