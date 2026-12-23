@@ -44,7 +44,30 @@
     <string name="defaults_card_title">डिफ़ॉल्ट सेटिंग्स</string>
     <string name="engine_label">इंजन (कीबोर्ड से भी 1-टैप में बदलें):</string>
     <string name="language_label">भाषा / मोड:</string>
-    <string name="next_steps_note">Offline मॉडल डाउनलोड और Groq / Sarvam AI की 1–2 क्लिक API Key सेटिंग अगले स्टेप (Step 4) में यहाँ जुड़ेंगी।</string>
+    <string name="next_steps_note">नीचे Offline मॉडल 1-क्लिक में डाउनलोड करें, या ऑप्शनल Groq / Sarvam API Key जोड़ें।</string>
+    <string name="offline_card_title">Offline इंजन (100% फ्री, अनलिमिटेड)</string>
+    <string name="model_whisper_tiny">Tiny (111 MB)</string>
+    <string name="model_whisper_base">Base (198 MB)</string>
+    <string name="model_dolphin_indic">Dolphin Hindi+</string>
+    <string name="btn_download_model">डाउनलोड करें</string>
+    <string name="btn_cancel_download">रोकें</string>
+    <string name="btn_delete_model">हटाएँ</string>
+    <string name="model_status_ready">✓ डाउनलोड है — बिना इंटरनेट तैयार!</string>
+    <string name="model_status_missing">डाउनलोड नहीं है (पहली बार एक क्लिक करें)</string>
+
+    <string name="groq_card_title">Groq Whisper (तेज़ • डेली फ्री लिमिट)</string>
+    <string name="groq_model_turbo">Turbo</string>
+    <string name="groq_model_large">Large v3</string>
+    <string name="sarvam_card_title">Sarvam AI saaras:v4 (हिंदी/Hinglish बेस्ट)</string>
+    <string name="api_key_hint">API Key यहाँ पेस्ट करें…</string>
+    <string name="btn_get_key">Key पाएँ</string>
+    <string name="btn_paste_key">Paste</string>
+    <string name="btn_test_save">Test &amp; Save</string>
+    <string name="btn_clear_key">Clear</string>
+    <string name="switch_auto_fallback">इंटरनेट / लिमिट ख़त्म पर अपने-आप Offline चलें</string>
+    <string name="key_saved_masked">✓ सेव है (Encrypted)</string>
+    <string name="key_not_set">कोई Key सेव नहीं (ऑप्शनल)</string>
+
     <string name="voice_controls_title">माइक और ऑटो-ऑफ़ कंट्रोल</string>
     <string name="idle_timeout_label">सन्नाटे के बाद ऑटो-ऑफ़ टाइमर:</string>
     <string name="noise_gate_label">Noise Gate (शोर / स्पीकर आवाज़ रोकें):</string>

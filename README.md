@@ -11,7 +11,7 @@
 - [x] **स्टेप 1:** प्रोजेक्ट फाउंडेशन, वर्ज़न लॉकिंग, `sherpa-onnx v2.0.4` व मॉडल URL वेरिफ़िकेशन, Play Protect–safe कॉन्फ़िग
 - [x] **स्टेप 2:** कस्टम कीबोर्ड + AI Voice Strip UI (`WaveformView`, QWERTY/Symbols, Undo, Setup Wizard)
 - [x] **स्टेप 3:** बिना Audio Focus वाला लगातार माइक + VAD + Idle Auto-OFF (`NoFocusAudioRecorder`, `ContinuousVoiceController`)
-- [ ] **स्टेप 4:** Offline + Groq + Sarvam `saaras:v4` इंजन
+- [x] **स्टेप 4:** Offline (`sherpa-onnx` v2.0.4) + Groq + Sarvam `saaras:v4` इंजन + 1–2 क्लिक Key सेटअप + Auto-Fallback
 - [ ] **स्टेप 5:** स्मार्ट टेक्स्ट सेफ़्टी, `AndroidKeyStore` सुरक्षा, Onboarding
 - [ ] **स्टेप 6:** GitHub Actions ऑटो-बिल्ड (APK) और हिंदी यूज़र गाइड
 

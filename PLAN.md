@@ -70,20 +70,23 @@
 
 ---
 
-## ⏳ स्टेप 4: तीनों STT इंजन + 1–2 क्लिक कनेक्ट
-- [ ] **4.1 Offline इंजन (`sherpa-onnx` v2.0.4)**
-  - [ ] मॉडल विकल्प: Whisper Tiny (~111 MB), Whisper Base (~198 MB), Dolphin Indic Int8 (~183 MB)
-  - [ ] 1-क्लिक इन-ऐप डाउनलोड मैनेजर (Progress, Cancel/Retry, Storage Check, Integrity Check, Unzip, Warmup)
-  - [ ] कम RAM फ़ोन के लिए सुरक्षित OOM बचाव (मॉडल अनलोड/रिलीज़)
-- [ ] **4.2 Groq Online इंजन**
-  - [ ] `POST https://api.groq.com/openai/v1/audio/transcriptions` (`whisper-large-v3-turbo` / `whisper-large-v3`)
-  - [ ] 1–2 क्लिक सेटअप: `Key पाएँ` + `Paste` + `Test & Save` (✅/एरर कारण)
-- [ ] **4.3 Sarvam AI Online इंजन**
-  - [ ] `POST https://api.sarvam.ai/speech-to-text` (`api-subscription-key` हेडर, मॉडल **`saaras:v4`**)
-  - [ ] मोड: `transcribe`, `codemix` (Hinglish), `transliterate`, `translate`
-  - [ ] 1–2 क्लिक सेटअप: `Key पाएँ` + `Paste` + `Test & Save`
-- [ ] **4.4 स्मार्ट Auto-Fallback**
-  - [ ] इंटरनेट जाने / `429` लिमिट भरने / क्रेडिट ख़त्म होने पर अपने-आप Offline इंजन पर स्विच (छोटे नोटिफ़िकेशन के साथ)
+## ✅ स्टेप 4: तीनों STT इंजन + 1–2 क्लिक कनेक्ट
+- [x] **4.1 Offline इंजन (`sherpa-onnx` v2.0.4 — `OfflineModelManager.kt`, `SherpaOfflineEngine.kt`)**
+  - [x] मॉडल विकल्प: Whisper Tiny (~111 MB), Whisper Base (~198 MB), Dolphin Indic Int8 (~183 MB) + Silero VAD (~213 KB)
+  - [x] 1-क्लिक इन-ऐप डाउनलोड मैनेजर (Progress, Cancel/Retry, Storage Check, Zip-Slip सेफ़ `tar.bz2` एक्सट्रैक्शन, Integrity Check, Delete)
+  - [x] कम RAM फ़ोन के लिए सुरक्षित OOM बचाव (lazy load + `release()` हैंडलिंग)
+  - [x] `sherpa-onnx-2.0.4.aar` के असली `javap` signatures से 100% मैच वेरिफ़ाई किया गया
+- [x] **4.2 Groq Online इंजन (`GroqSttEngine.kt`)**
+  - [x] `POST https://api.groq.com/openai/v1/audio/transcriptions` (`whisper-large-v3-turbo` / `whisper-large-v3`)
+  - [x] 1–2 क्लिक सेटअप: `Key पाएँ` + `Paste` + `Test & Save` (zero-quota `/models` टेस्ट, ✅/एरर कारण)
+- [x] **4.3 Sarvam AI Online इंजन (`SarvamSttEngine.kt`)**
+  - [x] `POST https://api.sarvam.ai/speech-to-text` (`api-subscription-key` हेडर, मॉडल **`saaras:v4`**)
+  - [x] मोड: `transcribe` (हिंदी/इंग्लिश) व `codemix` (Hinglish!)
+  - [x] 1–2 क्लिक सेटअप: `Key पाएँ` + `Paste` + `Test & Save` (✅/एरर कारण)
+- [x] **4.4 स्मार्ट Auto-Fallback और Key सुरक्षा (`SttDispatcher.kt`, `KeystoreSecurePrefs.kt`)**
+  - [x] इंटरनेट जाने / `429` लिमिट / `402` क्रेडिट ख़त्म / बिना Key होने पर अपने-आप Offline इंजन पर स्विच
+  - [x] नेटिव `AndroidKeyStore` AES-256-GCM एन्क्रिप्टेड Key स्टोरेज (कोई deprecated crypto lib नहीं)
+  - [x] `AiVoiceImeService` में serialized transcription queue + field-safety token + Silero VAD auto-attach
 
 ---
 

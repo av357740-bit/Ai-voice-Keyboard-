@@ -31,11 +31,21 @@ import androidx.core.content.ContextCompat
 import com.aivoicekeyboard.app.R
 import com.aivoicekeyboard.app.audio.ContinuousVoiceController
 import com.aivoicekeyboard.app.databinding.KeyboardViewBinding
+import com.aivoicekeyboard.app.engine.SileroVadDetector
+import com.aivoicekeyboard.app.engine.SttDispatcher
+import com.aivoicekeyboard.app.settings.KeystoreSecurePrefs
 import com.aivoicekeyboard.app.settings.MicUiState
 import com.aivoicekeyboard.app.settings.SttEngine
 import com.aivoicekeyboard.app.settings.UiPrefs
 import com.aivoicekeyboard.app.settings.VoiceLanguage
 import com.aivoicekeyboard.app.ui.MainActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Custom InputMethodService with an AI Voice Strip (ChatGPT / Gemini / Sarvam style),
@@ -80,11 +90,21 @@ class AiVoiceImeService : InputMethodService() {
 
     /** Optional hook populated by the audio + VAD controller. */
     var voiceHook: VoiceSessionHook? = null
+    private lateinit var securePrefs: KeystoreSecurePrefs
+    private lateinit var sttDispatcher: SttDispatcher
     private lateinit var voiceController: ContinuousVoiceController
+    private var sileroVad: SileroVadDetector? = null
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val transcribeMutex = Mutex()
+    private var inputSessionToken = 0L
 
     override fun onCreate() {
         super.onCreate()
         uiPrefs = UiPrefs(this)
+        securePrefs = KeystoreSecurePrefs(this)
+        sttDispatcher = SttDispatcher(this, securePrefs)
+
         voiceController = ContinuousVoiceController(
             context = this,
             uiPrefs = uiPrefs,
@@ -102,12 +122,7 @@ class AiVoiceImeService : InputMethodService() {
                     engine: SttEngine,
                     language: VoiceLanguage
                 ) {
-                    // Step 4 connects Offline (sherpa-onnx), Groq Whisper, and Sarvam saaras:v4 here.
-                    val seconds = pcm.size / 16000f
-                    updateMicUi(
-                        MicUiState.LISTENING,
-                        String.format(java.util.Locale.US, "%.1fs (%s)", seconds, engine.label)
-                    )
+                    handleUtterance(pcm, engine, language)
                 }
 
                 override fun onIdleAutoOff() {
@@ -116,6 +131,61 @@ class AiVoiceImeService : InputMethodService() {
             }
         )
         voiceHook = voiceController
+        maybeAttachSileroVad()
+    }
+
+    private fun maybeAttachSileroVad() {
+        if (sileroVad != null) return
+        val vadFile = sttDispatcher.modelManager.getSileroVadFile()
+        if (sttDispatcher.modelManager.isSileroVadReady()) {
+            SileroVadDetector.tryCreate(vadFile.absolutePath)?.let { created ->
+                sileroVad = created
+                voiceController.setCustomVad(created)
+            }
+        }
+    }
+
+    private fun handleUtterance(
+        pcm: ShortArray,
+        engine: SttEngine,
+        language: VoiceLanguage
+    ) {
+        val capturedToken = inputSessionToken
+        serviceScope.launch {
+            transcribeMutex.withLock {
+                updateMicUi(MicUiState.PROCESSING, "Processing (${engine.label})…")
+                val result = sttDispatcher.transcribeWithFallback(pcm, engine, language)
+
+                if (result.text != null) {
+                    val cleaned = result.text.trim()
+                    if (cleaned.isNotEmpty() && capturedToken == inputSessionToken) {
+                        commitVoicePhrase(cleaned)
+                    }
+                    if (result.fellBackFrom != null) {
+                        Toast.makeText(
+                            this@AiVoiceImeService,
+                            "${result.fellBackFrom.label} → Offline (${result.errorMessage ?: "fallback"})",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        updateMicUi(MicUiState.LISTENING, "Offline (Fallback)")
+                    } else {
+                        updateMicUi(MicUiState.LISTENING, "Listening…")
+                    }
+                } else {
+                    val errText = result.errorMessage ?: "Error"
+                    Toast.makeText(this@AiVoiceImeService, errText, Toast.LENGTH_SHORT).show()
+                    updateMicUi(MicUiState.LISTENING, errText)
+                }
+            }
+        }
+    }
+
+    private fun commitVoicePhrase(phrase: String) {
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(1, 0)
+        val needsLeadingSpace = !before.isNullOrEmpty() && !before.last().isWhitespace()
+        val textToCommit = if (needsLeadingSpace) " $phrase" else phrase
+        commitTrackedText(textToCommit)
     }
 
     override fun onCreateInputView(): View {
@@ -131,6 +201,7 @@ class AiVoiceImeService : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         if (!restarting) {
+            inputSessionToken++
             undoStack.clear()
         }
         currentImeAction = (attribute?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
@@ -139,6 +210,7 @@ class AiVoiceImeService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         currentImeAction = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+        maybeAttachSileroVad()
         voiceController.refreshSettings()
         refreshChipStyles()
         updateEnterKeyIcon()
@@ -164,6 +236,13 @@ class AiVoiceImeService : InputMethodService() {
     override fun onDestroy() {
         stopBackspaceRepeat()
         voiceHook?.onStopListening()
+        sileroVad?.release()
+        sileroVad = null
+        serviceScope.launch {
+            sttDispatcher.release()
+        }.invokeOnCompletion {
+            serviceScope.cancel()
+        }
         binding = null
         super.onDestroy()
     }
