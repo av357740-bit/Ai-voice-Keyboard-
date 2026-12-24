@@ -30,6 +30,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.widget.ImageViewCompat
 import com.aivoicekeyboard.app.R
 import com.aivoicekeyboard.app.audio.NoFocusAudioRecorder
+import com.aivoicekeyboard.app.audio.ContinuousVoiceController
 import com.aivoicekeyboard.app.data.LocalDictionaryStore
 import com.aivoicekeyboard.app.data.LocalNotesStore
 import com.aivoicekeyboard.app.data.LocalSnippetsStore
@@ -45,6 +46,7 @@ import com.aivoicekeyboard.app.overlay.FloatingWaveOrbView
 import com.aivoicekeyboard.app.settings.GroqQuotaTracker
 import com.aivoicekeyboard.app.settings.IdleTimeoutOption
 import com.aivoicekeyboard.app.settings.KeystoreSecurePrefs
+import com.aivoicekeyboard.app.settings.MicUiState
 import com.aivoicekeyboard.app.settings.NoiseGateLevel
 import com.aivoicekeyboard.app.settings.PauseDurationOption
 import com.aivoicekeyboard.app.settings.SttEngine
@@ -60,12 +62,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * 5-tab openwhispr-inspired local-first voice dictation app (v0.4.0, Step 2):
+ * 5-tab openwhispr-inspired local-first voice dictation app (v0.5.0):
  * - NO login, NO paywall, NO cloud sync, NO AccessibilityService, NO keyboard replacement
  * - Tabs: Dictate (Brand Glass Hero + Live Wave), Notes, History, Smart (Dict/Snippets/Style), Settings
  * - Developer: Pravej Ahmad
@@ -89,6 +93,8 @@ class MainActivity : AppCompatActivity() {
     private var currentTab = AppTab.DICTATE
 
     private var testRecorder: NoFocusAudioRecorder? = null
+    private var testVoiceController: ContinuousVoiceController? = null
+    private val liveTranscriptMutex = Mutex()
     private val testSamplesLock = Any()
     private var testSamples = ShortArray(TEST_MAX_SAMPLES)
     private var testSampleCount = 0
@@ -342,102 +348,95 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        synchronized(testSamplesLock) { testSampleCount = 0 }
         lastLiveTranscript = ""
         binding.layoutLiveActions.visibility = View.GONE
 
-        val recorder = NoFocusAudioRecorder(
+        val controller = ContinuousVoiceController(
             context = this,
-            onFrame = { frame, count, rms ->
-                synchronized(testSamplesLock) {
-                    val room = testSamples.size - testSampleCount
-                    val toCopy = if (count < room) count else room
-                    if (toCopy > 0) {
-                        System.arraycopy(frame, 0, testSamples, testSampleCount, toCopy)
-                        testSampleCount += toCopy
+            uiPrefs = uiPrefs,
+            callbacks = object : ContinuousVoiceController.Callbacks {
+                override fun onMicStateChanged(state: MicUiState, message: String?) {
+                    if (state == MicUiState.ERROR) {
+                        isLiveTesting = false
+                        binding.btnLiveTest.text = getString(R.string.btn_live_test_start)
+                    }
+                    binding.tvLiveTestResult.text = message ?: when (state) {
+                        MicUiState.LISTENING -> "बोलिए…"
+                        MicUiState.PROCESSING -> "लिख रहा हूँ…"
+                        MicUiState.PAUSED -> "रुका"
+                        MicUiState.ERROR -> "Mic error"
+                        MicUiState.IDLE -> "तैयार"
+                        MicUiState.OFFLINE_READY -> "Offline तैयार"
                     }
                 }
-                val visual = (rms * 10f).coerceIn(0f, 1f)
-                runOnUiThread {
-                    if (isLiveTesting) {
-                        binding.testWaveOrb.setAudioLevel(visual)
+
+                override fun onAudioLevel(normalized: Float) {
+                    if (isLiveTesting) binding.testWaveOrb.setAudioLevel(normalized)
+                }
+
+                override fun onUtteranceReady(
+                    pcm: ShortArray,
+                    engine: SttEngine,
+                    language: VoiceLanguage
+                ) {
+                    activityScope.launch {
+                        liveTranscriptMutex.withLock {
+                            val result = sttDispatcher.transcribeWithFallback(pcm, engine, language)
+                            val chunk = result.text?.trim().orEmpty()
+                            if (chunk.isNotEmpty()) {
+                                lastLiveTranscript = if (lastLiveTranscript.isEmpty()) {
+                                    chunk
+                                } else {
+                                    "$lastLiveTranscript $chunk"
+                                }
+                                lastLiveEngineLabel = result.usedEngine.label
+                                binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.LISTENING)
+                                binding.tvLiveTestResult.text =
+                                    "✅ ${result.usedEngine.label}: $lastLiveTranscript"
+                                binding.layoutLiveActions.visibility = View.VISIBLE
+                                historyStore.add(chunk, result.usedEngine.label)
+                                refreshHistoryList()
+                            }
+                        }
                     }
                 }
-            },
-            onError = { err ->
-                runOnUiThread {
+
+                override fun onIdleAutoOff() {
                     isLiveTesting = false
-                    binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.ERROR)
                     binding.btnLiveTest.text = getString(R.string.btn_live_test_start)
-                    binding.tvLiveTestResult.text = "Mic error: $err"
+                    binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.IDLE)
                 }
             }
         )
 
-        if (recorder.start()) {
-            testRecorder = recorder
-            isLiveTesting = true
+        testVoiceController = controller
+        isLiveTesting = true
+        controller.onStartListening(uiPrefs.selectedEngine, uiPrefs.selectedLanguage)
+        if (isLiveTesting) {
             binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.LISTENING)
             binding.btnLiveTest.text = getString(R.string.btn_live_test_stop)
             binding.tvLiveTestResult.text = "बोलिए… (वेव चलती दिखेगी; चुप रहने पर शांत रहेगी)"
+        } else {
+            testVoiceController = null
+            binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.ERROR)
+            binding.btnLiveTest.text = getString(R.string.btn_live_test_start)
         }
     }
 
     private fun stopAndTranscribeLiveTest() {
         isLiveTesting = false
+        testVoiceController?.onStopListening()
+        testVoiceController = null
         testRecorder?.stop()
         testRecorder = null
-
-        val pcm = synchronized(testSamplesLock) { testSamples.copyOf(testSampleCount) }
-        if (pcm.size < 4000) {
-            binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.IDLE)
-            binding.btnLiveTest.text = getString(R.string.btn_live_test_start)
-            binding.tvLiveTestResult.text = "बहुत छोटा ऑडियो — कम से कम 1–2 सेकंड बोलें"
-            return
-        }
-
-        val engine = uiPrefs.selectedEngine
-        val language = uiPrefs.selectedLanguage
-        val seconds = pcm.size / 16000f
-        binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.PROCESSING)
-        binding.btnLiveTest.isEnabled = false
         binding.btnLiveTest.text = getString(R.string.btn_live_test_start)
-        binding.tvLiveTestResult.text = String.format(
-            Locale.US,
-            "%s से %.1fs ऑडियो ट्रांसक्राइब हो रहा है…",
-            engine.label,
-            seconds
-        )
-
-        activityScope.launch {
-            val result = sttDispatcher.transcribeWithFallback(pcm, engine, language)
-            binding.btnLiveTest.isEnabled = true
-            if (result.text != null) {
-                binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.IDLE)
-                val cleanText = result.text.trim()
-                if (cleanText.isNotEmpty()) {
-                    lastLiveTranscript = cleanText
-                    lastLiveEngineLabel = result.usedEngine.label
-                    binding.layoutLiveActions.visibility = View.VISIBLE
-                    historyStore.add(cleanText, result.usedEngine.label)
-                    refreshHistoryList()
-                }
-                val prefix = if (result.fellBackFrom != null) {
-                    "⚠️ ${result.fellBackFrom.label} फेल (${result.errorMessage}) → Offline नतीजा:\n"
-                } else {
-                    "✅ ${result.usedEngine.label}:\n"
-                }
-                binding.tvLiveTestResult.text = "$prefix${cleanText.ifBlank { "(कोई शब्द नहीं मिला)" }}"
-            } else {
-                binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.ERROR)
-                binding.tvLiveTestResult.text = "❌ ${result.usedEngine.label} फेल: ${result.errorMessage ?: "Unknown error"}"
-            }
-            refreshApiStatuses()
-        }
+        binding.testWaveOrb.setMode(FloatingWaveOrbView.Mode.IDLE)
     }
 
     private fun stopAndCancelLiveTest() {
         isLiveTesting = false
+        testVoiceController?.onStopListening()
+        testVoiceController = null
         testRecorder?.stop()
         testRecorder = null
         if (::binding.isInitialized) {

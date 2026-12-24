@@ -1,4 +1,4 @@
-# AI Voice Bubble (v0.4.0 Release)
+# AI Voice Bubble (v0.5.0 Release)
 
 **Developer:** Pravej Ahmad  
 **License:** Free & Open — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (`openwhispr-mobile` MIT notice & `sherpa-onnx` Apache 2.0 notice).
@@ -7,10 +7,11 @@
 
 ---
 
-## मुख्य फ़ीचर्स (v0.4.0)
+## मुख्य फ़ीचर्स (v0.5.0)
 
 - **Brand Glass 5-Tab UI (`openwhispr-mobile`-inspired):** Light & Dark दोनों थीम के साथ:
-  - **Dictate:** लाइव वॉइस डिक्टेशन + 9-बार असली ग्लोइंग लाइव वेवफ़ॉर्म (बोलने पर चलती है, चुप रहने पर शांत!) + 1-टैप **Copy / ✨ Polish / Share / Note सेव** + फ़्लोटिंग माइक पिल सेटअप।
+  - **Dictate:** रीयल-टाइम वॉइस डिक्टेशन + 9-बार असली ग्लोइंग लाइव वेवफ़ॉर्म (बोलने पर चलती है, चुप रहने पर शांत!) + 1-टैप **Copy / ✨ Polish / Share / Note सेव** + फ़्लोटिंग माइक पिल सेटअप।
+  - **AI Voice IME:** ऐप में "AI Voice Bubble" कीबोर्ड खोलकर बोलते ही सक्रिय text field में Hindi/English text लिखा जा सकता है। पुराने Gboard/Samsung को हटाने की जरूरत नहीं।
   - **Notes:** 100% लोकल वॉइस नोट्स (बनाएँ, एडिट करें, **Pin**, सर्च, कॉपी, शेयर, डिलीट और **✨ AI Polish**)।
   - **History:** सर्च के साथ पूरी डिक्टेशन हिस्ट्री (अंतिम 50) — 1-टैप Copy, Note में सेव और हटाने के बटन।
   - **Smart:** लोकल **Personal Dictionary** (Groq/Custom प्रॉम्प्ट में जाती है), **Snippets** (शॉर्टकट ऑटो-एक्सपैंड), **My Style** (`Clean / Formal / Casual / Bullets / Hinglish / Custom`), Offline फ़िलर सफ़ाई और लाइव टेस्ट प्रीव्यू।
@@ -28,8 +29,8 @@
 
 ## फ़ोन में कैसे इंस्टॉल और इस्तेमाल करें (सरल हिंदी गाइड)
 
-1. GitHub **Actions → Build Signed Release APK** (सबसे ऊपर वाला हरा ✅ Run) खोलें और **`AI-Voice-Bubble-v0.4.0-Release-APK`** ज़िप डाउनलोड करें।
-2. ज़िप Extract करके अंदर की **`AI-Voice-Bubble-v0.4.0-release.apk`** इंस्टॉल करें।
+1. GitHub **Actions → Build Signed Release APK** (सबसे ऊपर वाला हरा ✅ Run) खोलें और **`AI-Voice-Bubble-v0.5.0-Release-APK`** ज़िप डाउनलोड करें।
+2. ज़िप Extract करके अंदर की **`AI-Voice-Bubble-v0.5.0-release.apk`** इंस्टॉल करें।
    - *टिप:* अगर पुराना `v0.3.0` या `v0.2.0` अलग key से बना हो और "App not installed" दिखाए, तो पहले पुराना ऐप Uninstall करके नया इंस्टॉल करें।
 3. ऐप खोलकर **1. Mic अनुमति दें** और **2. फ़्लोटिंग अनुमति दें (Overlay)** दबाएँ।
 4. **इंजन चुनें:**
@@ -37,6 +38,7 @@
    - **सुपर तेज़ / सटीक (वैकल्पिक):** `Settings → Groq` या `Sarvam` या `Any AI` में अपनी API Key पेस्ट करके **Test & Save** दबाएँ।
 5. **बोलना शुरू करें:**
    - ऐप के **Dictate** टैब में सीधे बोलें, या **फ़्लोटिंग माइक चालू करें** दबाकर किसी भी ऐप में Gboard के साथ बोलें — टेक्स्ट अपने-आप कॉपी हो जाएगा, बस **Paste** दबाएँ!
+   - सीधे text field में लिखने के लिए Android में `Settings → System → Languages & input → Virtual keyboard → Manage keyboards` खोलकर **AI Voice Bubble** ऑन करें और keyboard switcher से चुनें।
 
 ---
 
